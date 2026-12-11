@@ -113,3 +113,33 @@ inventories, long labels, and narrow layouts. Visual review checks hierarchy,
 contrast, clipping and meaningful state differentiation; behavioral assertions
 check actual actions. This section describes the target, not a claim that every
 existing bar and dashboard module has been migrated.
+
+## Native component workbench
+
+The production component library is `configs/phenix-shell/components/`.
+The separate workbench under `components/workbench/` instantiates these actual
+QML types and optional small fixture wrappers, without the launcher, bar or
+production service graph. It provides component selection, editable property
+axes, a centered preview, reset, and observable interaction events.
+
+Local interactive usage from the repository root:
+
+```sh
+nix develop .#launcher-visual --command bash configs/phenix-shell/components/workbench/run-workbench.sh
+```
+
+Register a new story in StoryCatalog.js: stable id, source URL relative to
+workbench/, valid defaults, property axes and observable properties. Prefer
+production QML source directly. For required dependencies, use a small fixture
+wrapper with deterministic injected data and the real public API; never recreate
+the visual component as a test-only replica. Include long/empty labels, disabled,
+active, narrow/wide and endpoint values where supported. Property axes represent
+valid independent dimensions; correlated inputs require explicit valid presets.
+
+CI runs the independent components suite at both desktop and compact resolutions.
+The deterministic seeded pairwise matrix covers every two-axis value combination
+without exhaustive Cartesian explosion. Native Wayland pointer and keyboard
+checks cover activation, disabled controls, confirmation/cancel/timeout, slider
+continuity, switch animation and real legend-series visibility. JSON snapshots
+and screenshots are downloadable for each case; runtime QML errors fail the suite.
+This is a starting catalog, not proof of coverage of every existing QML widget.

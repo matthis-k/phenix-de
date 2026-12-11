@@ -77,7 +77,8 @@ class Replay:
         self.env.update(PHENIX_SHELL_FILE_ROOT=str(self.file_root), PHENIX_SHELL_FILE_TEST_DELAY_MS="1900")
         self.config = work / "quickshell"
         shutil.copytree(SHELL, self.config)
-        shutil.copyfile(HERE / "VisualReplayShell.qml.in", self.config / "shell.qml")
+        entry = SHELL / "components/workbench/WorkbenchShell.qml.in" if args.suite == "components" else HERE / "VisualReplayShell.qml.in"
+        shutil.copyfile(entry, self.config / "shell.qml")
         self.report = {"resolution": [args.width, args.height], "suite": args.suite,
                        "seed": args.seed, "captures": [], "checks": [], "policy_trials": []}
 
@@ -191,7 +192,8 @@ class Replay:
             return self.state().get("testMode")
         wait_for(ready, "test launcher IPC", timeout=30)
         self.interact("open")
-        self.settle("")
+        if self.args.suite != "components":
+            self.settle("")
 
     def ipc(self, method, *args):
         return json.loads(self.command("quickshell", "-p", str(self.config), "ipc", "call",
@@ -520,8 +522,100 @@ class Replay:
                 failures.append(f"{kind} {hits}/{total}")
         require(not failures, "Policy recall below floor: " + ", ".join(failures))
 
+    def run_components(self):
+        import sys
+        sys.path.insert(0,str(SHELL / "components/workbench"))
+        from matrix import pairwise
+        catalog = self.ipc("catalog")
+        self.report["catalog"] = catalog
+        self.report["component_cases"] = []
+        def select(story, props=None):
+            state = self.interact("select",story=story,properties=props or {})
+            require(state["ready"],f"{story}: {state}")
+            return state
+        def snapshot(name, state=None):
+            time.sleep(0.30)
+            state = self.state() if state is None else state
+            image = self.output / (name + ".png")
+            self.screenshot(image)
+            (self.output / (name+".json")).write_text(json.dumps(state,indent=2))
+            self.report["captures"].append({"name":name,"png":image.name,"state":name+".json"})
+            return state
+        def geometry_ok(state):
+            g, stage = state["geometry"], state["stage"]
+            return g and g["width"] > 0 and g["height"] > 0 and g["x"] >= stage["x"] - 1 and g["y"] >= stage["y"] - 1 and g["x"]+g["width"] <= stage["x"]+stage["width"]+1 and g["y"]+g["height"] <= stage["y"]+stage["height"]+1
+        for story in catalog:
+            sid = story["id"]
+            variants = pairwise(story["axes"],self.args.seed)
+            snapshot(sid+"-default",select(sid))
+            for i, props in enumerate(variants):
+                state = select(sid,props)
+                case = f"{sid}-pair-{i:02}"
+                # Assert the real component received each authored property.
+                self.check(case+":properties",all(state["properties"].get(key)==value for key,value in props.items()))
+                if not (sid=="badge" and props.get("text")==""):
+                    self.check(case+":geometry",geometry_ok(state))
+                self.report["component_cases"].append({"story":sid,"properties":props,"name":case})
+                snapshot(case)
+        s=select("small-button")
+        self.click(s["geometry"])
+        self.check("button:pointer-once",self.state()["events"]["clicked"]==1)
+        self.key("-k","space")
+        wait_for(lambda:self.state()["events"]["clicked"]==2,"keyboard button activation")
+        self.check("button:keyboard-once",self.state()["events"]["clicked"]==2)
+        s=select("small-button",{"enabled":False})
+        self.click(s["geometry"])
+        self.check("button:disabled-no-click",self.state()["events"]["clicked"]==0)
+        s=select("confirm-button",{"confirmTimeoutMs":1600})
+        self.click(s["geometry"])
+        self.check("confirm:first-not-executed",self.state()["properties"]["confirming"] and self.state()["events"]["confirmed"]==0)
+        snapshot("confirm-armed")
+        self.key("-k","Escape")
+        self.check("confirm:escape-cancels",not self.state()["properties"]["confirming"] and self.state()["events"]["cancelled"]==1)
+        self.click(s["geometry"])
+        self.click(s["geometry"])
+        self.check("confirm:second-executes-once",self.state()["events"]["confirmed"]==1 and not self.state()["properties"]["confirming"])
+        s=select("confirm-button",{"confirmTimeoutMs":700})
+        self.click(s["geometry"])
+        wait_for(lambda:not self.state()["properties"]["confirming"],"confirmation expires")
+        self.check("confirm:timeout-no-execution",self.state()["events"]["confirmed"]==0)
+        s=select("switch")
+        self.click(s["geometry"])
+        wait_for(lambda:self.state()["properties"]["switchProgress"]>0.99,"switch animation settled")
+        self.check("switch:pointer-toggle",self.state()["properties"]["checked"] and self.state()["events"]["toggled"]==1)
+        snapshot("switch-on")
+        s=select("switch",{"enabled":False})
+        self.click(s["geometry"])
+        self.check("switch:disabled-unchanged",not self.state()["properties"]["checked"])
+        s=select("slider")
+        self.click(s["geometry"],0.5,0.85)
+        val=self.state()["properties"]["value"]
+        self.check("slider:drag",70<=val<=100)
+        self.key("-k","Left")
+        self.check("slider:keyboard-after-drag",self.state()["properties"]["value"]==val-5)
+        snapshot("slider-dragged")
+        s=select("slider",{"enabled":False})
+        self.click(s["geometry"],0.5,0.85)
+        self.check("slider:disabled-unchanged",self.state()["properties"]["value"]==50)
+        s=select("legend")
+        before=s["properties"]["effectiveChecked"]
+        self.click(s["geometry"])
+        self.check("legend:real-series-toggle",self.state()["properties"]["effectiveChecked"]!=before)
+        snapshot("legend-hidden")
+        s=select("radial")
+        state=self.interact("edit",property="percent",value=73)
+        self.check("radial:live-property-update",state["properties"]["valueText"]=="73%" and state["revision"]==s["revision"])
+        snapshot("radial-live-edit")
+        log=(self.output/"quickshell.log").read_text(errors="replace")
+        errors=[line for line in log.splitlines() if any(marker in line for marker in ("TypeError:", "ReferenceError:", "Binding loop detected", "Cannot assign to", "is not a type"))]
+        self.report["qml_errors"]=errors
+        self.check("components:no-qml-runtime-errors",not errors)
+
     def run(self):
         self.start()
+        if self.args.suite == "components":
+            self.run_components()
+            return
         if self.args.suite == "policies":
             self.run_policies()
             return
@@ -621,7 +715,7 @@ def main():
     parser.add_argument("--width", type=int, default=1366)
     parser.add_argument("--height", type=int, default=768)
     parser.add_argument("--baseline", type=Path)
-    parser.add_argument("--suite", choices=["controls", "policies", "files"], default="controls")
+    parser.add_argument("--suite", choices=["controls", "policies", "files", "components"], default="controls")
     parser.add_argument("--seed", type=int, default=271828)
     parser.add_argument("--tolerance", type=float, default=0.001)
     args = parser.parse_args()

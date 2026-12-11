@@ -44,6 +44,14 @@ jobs:
             height: 480
             suite: files
             seed: 314159
+          - width: 1366
+            height: 768
+            suite: components
+            seed: 271828
+          - width: 800
+            height: 480
+            suite: components
+            seed: 314159
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
       - uses: cachix/install-nix-action@a49548c11d9846ad46ecc0115273879b045f001c # v31

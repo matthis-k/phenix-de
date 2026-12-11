@@ -1,0 +1,23 @@
+"""Deterministic pairwise coverage for declared component property axes."""
+from itertools import combinations, product
+import random
+
+
+def pairwise(axes, seed=0):
+    names = list(axes)
+    if not names:
+        return [{}]
+    candidates = list(product(*(axes[name] for name in names)))
+    pairs = list(combinations(range(len(names)), 2))
+    def coverage(row):
+        return {(i, row[i], j, row[j]) for i, j in pairs} if pairs else {(0, row[0], 0, row[0])}
+    rng = random.Random(seed)
+    rng.shuffle(candidates)
+    covers = [coverage(row) for row in candidates]
+    uncovered = set().union(*covers)
+    result = []
+    while uncovered:
+        index = max(range(len(candidates)), key=lambda i: len(covers[i] & uncovered))
+        result.append(dict(zip(names, candidates[index])))
+        uncovered -= covers[index]
+    return result
