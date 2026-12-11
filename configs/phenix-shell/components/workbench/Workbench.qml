@@ -104,7 +104,8 @@ PanelWindow {
             targets:targets, observations:sample && sample.workbenchObservations || {},
             revision:revision,requested:values,properties:props,events:events,
             geometry:sample ? {x:point.x,y:point.y,width:sample.width,height:sample.height,visible:sample.visible} : null,
-            stage:{x:stagePoint.x,y:stagePoint.y,width:stage.width,height:stage.height}};
+            stage:{x:stagePoint.x,y:stagePoint.y,width:stage.width,height:stage.height,
+                hovered:stageHover.hovered,pointer:{x:stageHover.point.position.x,y:stageHover.point.position.y}}};
     }
 
     Connections {
@@ -208,6 +209,7 @@ PanelWindow {
                     spacing:8
                     Rectangle {
                         id: stage
+                        HoverHandler { id:stageHover }
                         Layout.fillWidth:true
                         Layout.fillHeight:true
                         color:Config.styling.bg2

@@ -66,7 +66,13 @@ int main(int argc, char **argv) {
     if (wl_display_roundtrip(d) < 0) return 1;
     pause_ms(80);
     if (hover_only) {
-        pause_ms(2600);
+        // A motion stream also tests transitions when the compositor has
+        // coalesced the initial absolute event.
+        for (int i = 0; i < 30; ++i) {
+            motion(p, x + (i % 2), y, w, h);
+            if (wl_display_roundtrip(d) < 0) return 1;
+            pause_ms(100);
+        }
         motion(p, 4, 4, w, h);
         if (wl_display_roundtrip(d) < 0) return 1;
         pause_ms(100);

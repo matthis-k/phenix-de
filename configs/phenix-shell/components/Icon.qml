@@ -15,13 +15,18 @@ Item {
     property var source: undefined
 
     readonly property bool hasImplicitSize: implicitSize >= 0
+    readonly property real renderedSize: Math.min(icon.width, icon.height)
     readonly property bool hasIconName: iconName !== "" || fallbackIconName !== ""
     // Resolve each candidate with a checked lookup. Passing a fallback URL
     // through the provider can return its magenta missing-texture image.
     readonly property var iconPath: hasIconName ? checkedIconPath() : undefined
 
     function checkedIconPath() {
-        var names = [iconName, fallbackIconName, "image-missing", "dialog-information"];
+        function candidates(name) {
+            if (!name) return [];
+            return String(name).endsWith("-symbolic") ? [name] : [name,name+"-symbolic"];
+        }
+        var names = candidates(iconName).concat(candidates(fallbackIconName),["image-missing","dialog-information"]);
         for (var i = 0; i < names.length; i++) {
             if (!names[i]) continue;
             var path = Quickshell.iconPath(names[i], true);
@@ -42,10 +47,11 @@ Item {
 
     IconImage {
         id: icon
-        anchors.fill: parent
+        anchors.centerIn: parent
+        width: Math.max(0, Math.min(root.width,root.height,root.hasImplicitSize ? root.implicitSize : Infinity))
+        height: width
         visible: root.hasResolvedSource && status !== Image.Error
         source: root.hasResolvedSource ? root.resolvedSource : ""
-        scale: root.hasImplicitSize ? root.implicitSize / Math.max(parent.width, parent.height, 1) : 1.0
     }
 
     ColorOverlay {
@@ -53,6 +59,5 @@ Item {
         anchors.fill: icon
         color: root.color !== undefined && root.color !== null ? root.color : "transparent"
         source: icon
-        scale: icon.scale
     }
 }

@@ -164,3 +164,8 @@ describes native click, drag, key, hover, property edits, assertions, and captur
 as data. Custom composite stories may expose named QML items via
 `workbenchTargets` and scalar/object state through `workbenchObservations`, so
 scenarios can test individual child targets instead of rewriting the harness.
+
+The component matrix also checks icon square sizing and visual containment of
+buttons (not just outer geometry). Long button labels elide and expose the full
+label through their tooltip. Scenario failures are accumulated, with failed
+state and screenshots, so one broken interaction cannot hide the others.

@@ -8,11 +8,19 @@ function scenarios(id) {
         "small-button":[
             {id:"pointer-keyboard",steps:[{op:"click"},{op:"expect",path:"events.clicked",equals:1},
                 {op:"key",key:"space"},{op:"expect",path:"events.clicked",equals:2}]},
-            {id:"disabled",properties:{enabled:false},steps:[{op:"click"},{op:"expect",path:"events.clicked",equals:0}]}
+            {id:"disabled",properties:{enabled:false},steps:[{op:"click"},{op:"expect",path:"events.clicked",equals:0}]},
+            {id:"long-label",properties:{width:112,text:"Long action label"},steps:[
+                {op:"expect",path:"properties.labelTruncated",equals:true},{op:"capture",name:"elided"}]}
         ],
         "icon-button":[{id:"tooltip",properties:{toolTipText:"Search"},steps:[
             {op:"hover",path:"properties._toolTipShown",capture:"visible"},
             {op:"expect",path:"properties._toolTipShown",equals:false}]}],
+        "icon":[{id:"aspect-ratio",properties:{width:80,height:28,implicitSize:16},steps:[
+            {op:"expect",path:"properties.renderedSize",equals:16},
+            {op:"edit",property:"width",value:24},
+            {op:"expect",path:"properties.renderedSize",equals:16},
+            {op:"edit",property:"height",value:12},
+            {op:"expect",path:"properties.renderedSize",equals:12}]}],
         "confirm-button":[
             {id:"cancel-confirm",properties:{confirmTimeoutMs:1600},steps:[
                 {op:"click"},{op:"expect",path:"properties.confirming",equals:true},

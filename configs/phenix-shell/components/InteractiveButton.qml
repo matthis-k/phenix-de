@@ -28,6 +28,7 @@ Button {
     property int cursorShape: Qt.PointingHandCursor
 
     property bool _toolTipShown: false
+    readonly property bool pointerHovered: hovered || hoverHandler.hovered
 
     hoverEnabled: true
     focusPolicy: Qt.TabFocus | Qt.ClickFocus
@@ -46,7 +47,7 @@ Button {
 
     function scheduleToolTip() {
         root.hideToolTip();
-        if (!root.enabled || !root.hovered || root.down || root.toolTipText === "")
+        if (!root.enabled || !root.pointerHovered || root.down || root.toolTipText === "")
             return;
         if (root.toolTipDelay <= 0) {
             root.showToolTip();
@@ -56,7 +57,7 @@ Button {
     }
 
     function showToolTip() {
-        if (!root.enabled || !root.hovered || root.down || root.toolTipText === "")
+        if (!root.enabled || !root.pointerHovered || root.down || root.toolTipText === "")
             return;
         root._toolTipShown = true;
         if (root.toolTipTimeout > 0)
@@ -83,7 +84,7 @@ Button {
         visible: parent !== null
             && root.enabled
             && root._toolTipShown
-            && root.hovered
+            && root.pointerHovered
             && !root.down
             && root.toolTipText !== ""
         enabled: false
@@ -141,7 +142,7 @@ Button {
     }
 
     function updateScale() {
-        const hoverFactor = hovered ? hoveredScale : unhoveredScale;
+        const hoverFactor = pointerHovered ? hoveredScale : unhoveredScale;
         const targetScale = baseScale * hoverFactor;
 
         applyScale(scaleTarget, targetScale);
@@ -167,9 +168,9 @@ Button {
         cursorShape: root.cursorShape
     }
 
-    onHoveredChanged: {
+    onPointerHoveredChanged: {
         root.updateScale();
-        if (root.hovered)
+        if (root.pointerHovered)
             root.scheduleToolTip();
         else
             root.hideToolTip();
@@ -177,7 +178,7 @@ Button {
     onDownChanged: {
         if (root.down)
             root.hideToolTip();
-        else if (root.hovered)
+        else if (root.pointerHovered)
             root.scheduleToolTip();
     }
     onToolTipTextChanged: root.scheduleToolTip()

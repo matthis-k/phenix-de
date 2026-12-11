@@ -532,13 +532,15 @@ class Replay:
             require(catalog, "Unknown component story")
         self.report["catalog"] = catalog
         self.report["component_cases"] = []
+        self.report["scenario_failures"] = []
+        definitions={story["id"]:story for story in catalog}
         def select(story, props=None):
             state = self.interact("select",story=story,properties=props or {})
             require(state["ready"],f"{story}: {state}")
             return state
         def snapshot(name, state=None):
             time.sleep(0.30)
-            state = self.state() if state is None else state
+            state = self.state()
             image = self.output / (name + ".png")
             self.screenshot(image)
             with Image.open(image) as rendered:
@@ -548,6 +550,22 @@ class Replay:
                     sample.save(self.output/(name+"-widget.png"))
                     placeholder=sum(r>=180 and b>=180 and g<=20 and abs(r-b)<=10 for r,g,b in sample.getdata())
                     self.check(name+":no-placeholder",placeholder<20)
+                    # Contained controls may paint focus/AA one pixel
+                    # outside their nominal geometry, but labels must not.
+                    if definitions[state["story"]].get("contained") and not state["properties"].get("_toolTipShown"):
+                        rgb=rendered.convert("RGB")
+                        x,y,w,h=[round(g[k]) for k in ("x","y","width","height")]
+                        left,top,right,bottom=x-12,y-12,x+w+12,y+h+12
+                        if left>=0 and top>=0 and right<rgb.width and bottom<rgb.height:
+                            background=rgb.getpixel((left,top))
+                            outside=0
+                            for px in range(left,right):
+                                for py in range(top,bottom):
+                                    if x-2<=px<x+w+2 and y-2<=py<y+h+2: continue
+                                    pixel=rgb.getpixel((px,py))
+                                    if max(abs(a-b) for a,b in zip(pixel,background))>35:
+                                        outside+=1
+                            self.check(name+":no-paint-overflow",outside<12)
             (self.output / (name+".json")).write_text(json.dumps(state,indent=2))
             self.report["captures"].append({"name":name,"png":image.name,"state":name+".json"})
             return state
@@ -564,6 +582,9 @@ class Replay:
                 case = f"{sid}-{self.args.matrix}-{i:02}"
                 # Assert the real component received each authored property.
                 self.check(case+":properties",all(state["properties"].get(key)==value for key,value in props.items()))
+                if sid=="icon":
+                    expected=min(props["width"],props["height"],props["implicitSize"])
+                    self.check(case+":aspect-size",state["properties"]["renderedSize"]==expected)
                 if not (sid=="badge" and props.get("text")==""):
                     self.check(case+":geometry",geometry_ok(state))
                 self.report["component_cases"].append({"story":sid,"properties":props,"name":case})
@@ -590,53 +611,67 @@ class Replay:
         for story in catalog:
             for scenario in story.get("scenarios",[]):
                 prefix = story["id"]+"-"+scenario["id"]
-                select(story["id"],scenario.get("properties"))
-                remembered = {}
-                def read(state,path):
-                    for key in path.split("."):
-                        state=state[key]
-                    return state
-                for index,step in enumerate(scenario["steps"]):
-                    op=step["op"]
-                    state=self.state()
-                    target=state["targets"][step["target"]] if "target" in step else state["geometry"]
-                    label=f"{prefix}:{index}:{op}"
-                    if op=="click":
-                        self.click(target,step.get("fraction",0.5))
-                    elif op=="drag":
-                        self.click(target,step["from"],step["to"])
-                    elif op=="key":
-                        self.key("-k",step["key"])
-                    elif op=="edit":
-                        self.interact("edit",property=step["property"],value=step["value"])
-                    elif op=="capture":
-                        snapshot(prefix+"-"+step["name"])
-                    elif op=="remember":
-                        remembered[step["name"]]=read(state,step["path"])
-                    elif op=="hover":
-                        g=target
-                        args=[str(self.pointer),str(self.args.width),str(self.args.height),
-                              str(round(g["x"]+g["width"]/2)),str(round(g["y"]+g["height"]/2)),"hover"]
-                        with sp.Popen(args,env=self.env) as pointer:
-                            try:
-                                wait_for(lambda:read(self.state(),step["path"]) is True,label,timeout=2.2)
-                                snapshot(prefix+"-"+step.get("capture","hover"))
-                            finally:
-                                pointer.wait(timeout=5)
-                        self.check(label+":native-motion",pointer.returncode==0)
-                    elif op=="expect":
-                        def matches():
-                            actual=read(self.state(),step["path"])
-                            return (("equals" not in step or actual==step["equals"])
-                                and ("minimum" not in step or actual>=step["minimum"])
-                                and ("maximum" not in step or actual<=step["maximum"])
-                                and ("fromRemembered" not in step or actual==remembered[step["fromRemembered"]]+step.get("delta",0))
-                                and ("differentFrom" not in step or actual!=remembered[step["differentFrom"]]))
-                        wait_for(matches,label,timeout=4)
-                        self.check(label,True)
-                    else:
-                        raise AssertionError("Unknown story operation "+op)
+                try:
+                    select(story["id"],scenario.get("properties"))
+                    remembered = {}
+                    def read(state,path):
+                        for key in path.split("."):
+                            state=state[key]
+                        return state
+                    for index,step in enumerate(scenario["steps"]):
+                        op=step["op"]
+                        state=self.state()
+                        target=state["targets"][step["target"]] if "target" in step else state["geometry"]
+                        label=f"{prefix}:{index}:{op}"
+                        if op=="click":
+                            self.click(target,step.get("fraction",0.5))
+                        elif op=="drag":
+                            self.click(target,step["from"],step["to"])
+                        elif op=="key":
+                            self.key("-k",step["key"])
+                        elif op=="edit":
+                            self.interact("edit",property=step["property"],value=step["value"])
+                        elif op=="capture":
+                            snapshot(prefix+"-"+step["name"])
+                        elif op=="remember":
+                            remembered[step["name"]]=read(state,step["path"])
+                        elif op=="hover":
+                            g=target
+                            args=[str(self.pointer),str(self.args.width),str(self.args.height),
+                                  str(round(g["x"]+g["width"]/2)),str(round(g["y"]+g["height"]/2)),"hover"]
+                            with sp.Popen(args,env=self.env) as pointer:
+                                try:
+                                    def hover_ready():
+                                        hover_state=self.state()
+                                        self.report.setdefault("hover_samples",[]).append({
+                                            "properties":hover_state["properties"],"stage":hover_state["stage"]})
+                                        return read(hover_state,step["path"]) is True
+                                    wait_for(hover_ready,label,timeout=2.8)
+                                    snapshot(prefix+"-"+step.get("capture","hover"))
+                                finally:
+                                    pointer.wait(timeout=5)
+                            self.check(label+":native-motion",pointer.returncode==0)
+                        elif op=="expect":
+                            def matches():
+                                actual=read(self.state(),step["path"])
+                                return (("equals" not in step or actual==step["equals"])
+                                    and ("minimum" not in step or actual>=step["minimum"])
+                                    and ("maximum" not in step or actual<=step["maximum"])
+                                    and ("fromRemembered" not in step or actual==remembered[step["fromRemembered"]]+step.get("delta",0))
+                                    and ("differentFrom" not in step or actual!=remembered[step["differentFrom"]]))
+                            wait_for(matches,label,timeout=4)
+                            self.check(label,True)
+                        else:
+                            raise AssertionError("Unknown story operation "+op)
+                except Exception as error:
+                    self.report["scenario_failures"].append({"scenario":prefix,"error":str(error),"state":self.state()})
+                    self.report["checks"].append({"name":prefix,"passed":False})
+                    try:
+                        snapshot(prefix+"-failure")
+                    except Exception:
+                        pass
         self.check_component_logs()
+        require(not self.report["scenario_failures"],f"Component scenarios failed: {self.report['scenario_failures']}")
 
     def check_component_logs(self):
         log=(self.output/"quickshell.log").read_text(errors="replace")
