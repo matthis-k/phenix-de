@@ -64,8 +64,6 @@ Item {
     ControlInteractionController {
         id: controlHandler
         controller: root.controller
-        targetResolver: targetResolver
-        commandExecutor: commandExecutor
     }
 
     ResultActionResolver {
@@ -84,13 +82,7 @@ Item {
 
     function _activateSelected(shiftPressed) {
         tracer.info("activateSelected", function() { return { shiftPressed: shiftPressed, inTree: root.controller ? root.controller.isInTree() : false }; });
-        if (root.controller && root.controller.isInTree()) {
-            if (root.controller.currentTreeKey)
-                return targetResolver.activateTreeRowByKey(root.controller.currentTreeKey, null);
-            return false;
-        }
-
-        var result = root.controller ? root.controller.selectedResult() : null;
+        var result = root.selectedActionTarget();
         if (!result)
             return false;
 
@@ -193,12 +185,20 @@ Item {
         return resultActionResolver.activateResultAction(result, actionId);
     }
 
+    // Pointer controls resolve the same stable row identity as keyboard commands.
+    function setControlValue(key, value) {
+        var target = root.controller && key ? root.controller.findTreeRowData(key) : null;
+        if (!target || !target.control || target.control.kind !== "slider")
+            return false;
+        return commandExecutor.execute({ kind: "set-control", args: { value: value } }, target).success;
+    }
+
     function adjustSelectedValue(delta) {
-        return controlHandler.adjustSelectedValue(delta);
+        return delta !== 0 && root.runInteractionForKey(delta < 0 ? "h" : "l").success;
     }
 
     function toggleSelectedMute() {
-        return controlHandler.toggleSelectedMute();
+        return root.runInteractionForKey("m").success;
     }
 
     function refreshSwitchResult(result, action) {
@@ -277,13 +277,8 @@ Item {
 
     function _handleActivationWithConfirm() {
         tracer.info("_handleActivationWithConfirm", function() { return {}; });
-        if (root.controller && root.controller.isInTree()) {
-            if (root.controller.currentTreeKey)
-                return { close: targetResolver.activateTreeRowByKey(root.controller.currentTreeKey, null), closeRequested: false };
-            return { close: false, success: false };
-        }
-
-        var result = root.controller ? root.controller.selectedResult() : null;
+        // Activation follows the logical selected row, even during tree reconciliation.
+        var result = root.selectedActionTarget();
         if (!result)
             return { close: false, success: false };
 

@@ -62,10 +62,8 @@ QtObject {
         var error = "";
         for (var i = 0; i < commands.length; i += 1) {
             var result = root.execute(commands[i], target);
-            if (!result.success) {
-                success = false;
-                error = result.error || error;
-            }
+            if (!result.success)
+                return outcome(false, false, result.error);
             if (result.close)
                 return outcome(success, true, error);
         }
@@ -155,13 +153,7 @@ QtObject {
 
     function resolveAction(target, args) {
         if (args.action && args.action !== "default")
-            return actionById(target, args.action) || { id: args.action };
-
-        if (target.switchActions) {
-            var toggleAction = resolveSwitchToggleAction(target);
-            if (toggleAction)
-                return toggleAction;
-        }
+            return actionById(target, args.action);
 
         var preferred = args.prefer || [];
         for (var i = 0; i < preferred.length; i += 1) {
@@ -169,6 +161,11 @@ QtObject {
             if (preferredAction)
                 return preferredAction;
         }
+        if (preferred.length > 0)
+            return null;
+
+        if (target.switchActions)
+            return resolveSwitchToggleAction(target);
 
         var actions = target.actions || [];
         for (var ai = 0; ai < actions.length; ai += 1) {
@@ -188,7 +185,7 @@ QtObject {
             return switchActions.off;
         if (target.switchState !== true && switchActions.on)
             return switchActions.on;
-        return switchActions.off || switchActions.on || null;
+        return null;
     }
 
     function actionById(target, actionId) {

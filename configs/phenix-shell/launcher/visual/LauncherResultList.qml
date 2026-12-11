@@ -77,10 +77,13 @@ ListView {
         showActionHint: root.showActionHint
         showEvidence: root.showEvidence
 
-        onActivated: function(rank) {
+        onActivated: function(key) {
             if (!root.controller)
                 return;
-            root.controller.selectedIndex = rank;
+            var index = root.controller.results.findIndex(function(row) { return root.controller.rowKey(row) === key; });
+            if (index < 0)
+                return;
+            root.controller.applyNavigationTarget({ key: key, parentIndex: index, depth: 0 });
             var result = root.controller._handleActivationWithConfirm();
             if (result && result.closeRequested)
                 root.closeRequested();

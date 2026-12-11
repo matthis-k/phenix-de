@@ -44,7 +44,7 @@ Item {
         }
     }
 
-    signal activated(int rank)
+    signal activated(string key)
 
     TransitionPolicy {
         id: policy
@@ -187,7 +187,7 @@ Item {
         if (loaded.activated)
             loaded.activated.connect(function() {
                 if (!root.removing)
-                    root.activated(root.rank);
+                    root.activated(root.controller ? root.controller.rowKey(root.result) : root.key);
             });
     }
 

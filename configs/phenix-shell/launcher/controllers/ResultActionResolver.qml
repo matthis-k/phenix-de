@@ -19,7 +19,9 @@ QtObject {
             return false;
         }
 
-        var action = actionFor(result, actionId);
+        var action = actionId === "toggle" && result.switchActions
+            ? root.commandExecutor.resolveAction(result, { action: "default" })
+            : actionFor(result, actionId);
         if (!action) {
             tracer.debug("activateResultAction", function() {
                 return { resultId: result.id || result.nodeId || "", actionId: actionId || "", reason: "no matching action" };
@@ -43,7 +45,7 @@ QtObject {
         });
         var execute = function() {
             return root.commandExecutor.executeRecipe([
-                { kind: "activate", args: { action: actionId } }
+                { kind: "activate", args: { action: actionId === "toggle" && result.switchActions ? "default" : actionId } }
             ], result).success;
         };
         return root.actionController

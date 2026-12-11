@@ -121,7 +121,33 @@ Item {
     }
 
     function refreshResults() {
-        results = results.slice();
+        results = results.map(function(row) { return Object.assign({}, row); });
+    }
+
+    // SnapshotProjection compares payload identity, so copy the path to the
+    // changed row rather than mutating an already-published DTO.
+    function patchRow(key, patch) {
+        if (!key)
+            return false;
+        var found = false;
+        function visit(row) {
+            if (found || !row)
+                return row;
+            if (root.rowKey(row) === key) {
+                found = true;
+                return Object.assign({}, row, patch);
+            }
+            var children = row.children || [];
+            if (children.length === 0)
+                return row;
+            var next = children.map(visit);
+            return next.some(function(child, index) { return child !== children[index]; })
+                ? Object.assign({}, row, { children: next }) : row;
+        }
+        var updated = results.map(visit);
+        if (found)
+            results = updated;
+        return found;
     }
 
     function resetSelection() {

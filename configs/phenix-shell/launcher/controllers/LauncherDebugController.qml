@@ -863,11 +863,12 @@ Item {
         if (resolved.error) return root.returnDebugEnvelope("policies", null, resolved.error, "error");
         var args = resolved.args || {};
 
-        // policy-chain-invariants check
-        if (args.check === "policy-chain-invariants") {
-            var comp = Qt.createComponent("../tests/TestPolicyChain.qml");
+        // Invariant checks use the same test report envelope.
+        if (args.check === "policy-chain-invariants" || args.check === "control-interactions") {
+            var comp = Qt.createComponent(args.check === "control-interactions"
+                ? "../tests/TestControlInteractions.qml" : "../tests/TestPolicyChain.qml");
             if (comp.status === Component.Error) {
-                return root.returnDebugEnvelope("policies", null, { name: "PolicyChain", error: comp.errorString() }, "test-error");
+                return root.returnDebugEnvelope("policies", null, { name: args.check, error: comp.errorString() }, "test-error");
             }
             var testObj = comp.createObject(root);
             var testResult = testObj.runAll();

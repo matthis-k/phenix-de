@@ -47,6 +47,9 @@ Singleton {
     }
 
     function resolveActivate(target, options) {
+        if (target.switchActions && !(target.projection && target.projection.explicitAction) && !hasReplaceQuery(target))
+            return normalizeRecipeArray([["toggle-control"]]);
+
         if (target.recipes && target.recipes.activate)
             return normalizeRecipeArray(target.recipes.activate);
 
@@ -80,7 +83,7 @@ Singleton {
             out["l"] = { label: "Increase", recipe: normalizeRecipeArray([["adjust-control", { delta: 1 }]]) };
         }
 
-        if (target.switchActions) {
+        if (target.switchActions && !(target.control && target.control.kind === "slider")) {
             out["h"] = {
                 label: "Off",
                 recipe: normalizeRecipeArray([["run-action", { prefer: ["off", "disable", "decrease", "left"] }]])
@@ -91,10 +94,10 @@ Singleton {
             };
         }
 
-        if (target.switchActions && target.switchActions.toggle) {
+        if (target.switchActions) {
             out["m"] = {
-                label: "Mute",
-                recipe: normalizeRecipeArray([["run-action", { prefer: ["toggle", "mute", "toggle-mute"] }]])
+                label: "Toggle",
+                recipe: normalizeRecipeArray([["toggle-control"]])
             };
         }
 
@@ -103,11 +106,11 @@ Singleton {
             var action = actions[i];
             var id = action.id || "";
 
-            if (id === "off" || id === "disable" || id === "decrease" || id === "left")
+            if (!out["h"] && (id === "off" || id === "disable" || id === "decrease" || id === "left"))
                 out["h"] = { label: action.label || id, recipe: normalizeRecipeArray([["run-action", { action: id }]]) };
-            else if (id === "on" || id === "enable" || id === "increase" || id === "right")
+            else if (!out["l"] && (id === "on" || id === "enable" || id === "increase" || id === "right"))
                 out["l"] = { label: action.label || id, recipe: normalizeRecipeArray([["run-action", { action: id }]]) };
-            else if (id === "toggle" || id === "mute" || id === "toggle-mute")
+            else if (!out["m"] && (id === "toggle" || id === "mute" || id === "toggle-mute"))
                 out["m"] = { label: action.label || id, recipe: normalizeRecipeArray([["run-action", { action: id }]]) };
         }
 

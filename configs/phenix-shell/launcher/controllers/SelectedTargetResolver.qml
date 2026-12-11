@@ -14,15 +14,17 @@ QtObject {
             return null;
         }
 
-        if (root.controller.isInTree() && root.controller.currentTreeKey) {
+        if (root.controller.currentTreeKey) {
             var treeRow = root.controller.findTreeRowData(root.controller.currentTreeKey);
             if (treeRow) {
-                var parent = root.controller.results ? root.controller.results[root.controller.selectedIndex] : null;
+                var parent = root.controller.findParentResultByKey(root.controller.currentTreeKey);
                 return Object.assign({}, treeRow, {
                     source: treeRow.source || (parent ? parent.source || parent.backendId : ""),
                     category: treeRow.category || (parent ? parent.category : "")
                 });
             }
+            // The visual tree may not have been materialized yet. Never fall back to its parent.
+            return null;
         }
         return root.controller.selectedResult();
     }
@@ -41,12 +43,13 @@ QtObject {
         });
         if (actionId) {
             var activated = root.controller.activateResultAction(target, actionId);
-            if (activated && target.switchActions && root.controller.selectedIndex >= 0) {
-                row.switchState = target.switchState;
-                if (typeof root.controller.treeSwitchRefreshRequested === "function")
-                    root.controller.treeSwitchRefreshRequested(root.controller.selectedIndex);
-            }
             return activated;
+        }
+        if (target.switchActions && root.controller.actions) {
+            root.controller.actions.activateWithConfirmation(target, function() {
+                return root.controller.actions.executeRecipeSlot(target, "activate");
+            });
+            return false; // Interactive activation never closes the launcher.
         }
         if (root.controller.actions && typeof root.controller.actions.activateWithConfirmation === "function") {
             return root.controller.actions.activateWithConfirmation(target, function() {
