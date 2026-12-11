@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Services.Mpris
 
 import qs.services
 import qs.components
@@ -12,6 +13,7 @@ DashboardPage {
     scrollable: true
 
     property string expandedStreamKey: ""
+    readonly property int mediaPlayerCount: Mpris.players.values.length
 
     readonly property int contentWidth: width > 0 ? width : 360
     readonly property int itemSpacing: Config.spacing.xs
@@ -55,6 +57,23 @@ DashboardPage {
             });
         });
         return result;
+    }
+
+    DashboardSection {
+        Layout.fillWidth: true
+        title: qsTr("Media players")
+        visible: Mpris.players.values.length > 0
+
+        Repeater {
+            model: Mpris.players.values
+
+            delegate: MediaPlayerCard {
+                required property var modelData
+                Layout.fillWidth: true
+                player: modelData
+                monitoring: root.visible
+            }
+        }
     }
 
     AudioDeviceSection {

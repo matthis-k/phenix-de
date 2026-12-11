@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-
+import Quickshell.Services.Mpris
 import qs.services
 import qs.components
 
@@ -8,86 +8,80 @@ DashboardPage {
     id: root
 
     title: qsTr("Quick Settings")
+    // Keep the shared dashboard width. Small displays can still scroll.
     scrollable: true
+    sectionSpacing: Config.spacing.xs
 
     property var screenState: null
+    readonly property var players: Mpris.players.values
+    readonly property int mediaPlayerCount: players.length
+    readonly property var activePlayer: players.find(player => player.isPlaying) || players[0] || null
 
-    CpuDashboardObservation {
-        id: cpuObservation
-        presentationMode: root.presentationMode
-        average: Stats.cpuPercent
-        cores: Stats.cpuCorePercents
-        revision: Stats.cpuRevision
+    function navigate(tab) {
+        if (screenState)
+            screenState.openDashboard(tab);
     }
 
-    UsageDashboardObservation {
-        id: memoryObservation
-        key: "overview-memory"
-        presentationMode: root.presentationMode
-        primaryLabel: qsTr("RAM")
-        secondaryLabel: qsTr("Swap")
-        primaryPercent: Stats.memoryPercent
-        secondaryPercent: Stats.swapPercent
-        secondaryEnabled: Stats.swapTotalMiB > 0
-        warningThreshold: 85
-        criticalThreshold: 90
-    }
+    readonly property string connectionSummary: NetworkService.hasWiredConnection
+        ? NetworkService.wiredDeviceName
+        : (NetworkService.connectedSsid || (NetworkService.wifiEnabled ? qsTr("Disconnected") : qsTr("Off")))
 
-    StorageDashboardObservation {
-        id: storageObservation
-        presentationMode: root.presentationMode
-        partitions: Stats.diskPartitions
-    }
+    GridLayout {
+        Layout.fillWidth: true
+        columns: 2
+        uniformCellWidths: true
+        columnSpacing: Config.spacing.xs
+        rowSpacing: Config.spacing.xs
 
-    readonly property string connectionSummary: {
-        if (NetworkService.hasWiredConnection)
-            return qsTr("%1 connected").arg(NetworkService.wiredDeviceName);
-        if (NetworkService.connectedSsid)
-            return NetworkService.connectedSsid;
-        return NetworkService.wifiEnabled ? qsTr("No active network") : qsTr("Wi-Fi disabled");
-    }
+        OverviewTile {
+            label: qsTr("Network")
+            symbol: NetworkService.wifiEnabled ? "network-wireless-symbolic" : "network-wireless-offline-symbolic"
+            status: root.connectionSummary
+            statusColor: NetworkService.connected ? Config.colors.green : Config.styling.text1
+            onClicked: root.navigate("wifi")
+        }
 
-    readonly property string bluetoothSummary: {
-        if (!BluetoothService.available)
-            return qsTr("No adapter available");
-        if (!BluetoothService.enabled)
-            return qsTr("Bluetooth disabled");
-        const count = BluetoothService.connectedCount;
-        return count > 0 ? qsTr("%1 connected").arg(count) : qsTr("Ready to connect");
-    }
+        OverviewTile {
+            label: qsTr("Bluetooth")
+            symbol: BluetoothService.enabled ? "bluetooth-symbolic" : "bluetooth-disabled-symbolic"
+            status: !BluetoothService.available ? qsTr("Unavailable") : (!BluetoothService.enabled ? qsTr("Off")
+                : qsTr("%1 connected").arg(BluetoothService.connectedCount))
+            statusColor: BluetoothService.enabled ? Config.styling.bluetooth : Config.styling.text1
+            onClicked: root.navigate("bluetooth")
+        }
 
-    readonly property string vpnSummary: {
-        if (!VpnService.available)
-            return qsTr("Unavailable");
-        if (VpnService.connecting)
-            return qsTr("Connecting");
-        if (VpnService.connected)
-            return VpnService.location || qsTr("Connected");
-        return qsTr("Disconnected");
-    }
+        OverviewTile {
+            label: qsTr("VPN")
+            symbol: VpnService.iconName
+            status: !VpnService.available ? qsTr("Unavailable") : (VpnService.connecting ? qsTr("Connecting")
+                : (VpnService.connected ? (VpnService.location || qsTr("Connected")) : qsTr("Disconnected")))
+            statusColor: VpnService.iconColor
+            onClicked: root.navigate("wifi")
+        }
 
-    function percentColor(percent, normalColor, warningThreshold, criticalThreshold) {
-        const value = Number(percent || 0);
-        const warning = Number(warningThreshold !== undefined ? warningThreshold : 75);
-        const critical = Number(criticalThreshold !== undefined ? criticalThreshold : 90);
-        if (value >= critical)
-            return Config.styling.critical;
-        if (value >= warning)
-            return Config.styling.warning;
-        return normalColor;
-    }
+        OverviewTile {
+            label: qsTr("Notifications")
+            symbol: NotificationCenter.iconName
+            status: NotificationCenter.doNotDisturbEnabled ? qsTr("DND") : qsTr("%1 unread").arg(NotificationCenter.count)
+            statusColor: NotificationCenter.iconColor
+            onClicked: root.navigate("notifications")
+        }
 
-    function observationColor(observation, normalColor) {
-        switch (observation.severity) {
-        case DashboardObservation.Critical:
-            return Config.styling.critical;
-        case DashboardObservation.Warning:
-            return Config.styling.warning;
-        case DashboardObservation.Notice:
-            return Config.styling.primaryAccent;
-        case DashboardObservation.Normal:
-        default:
-            return normalColor;
+        OverviewTile {
+            label: qsTr("Energy")
+            symbol: PowerService.iconName
+            status: PowerService.hasBattery ? qsTr("%1% battery").arg(PowerService.batteryPercent) : PowerService.statusText
+            statusColor: PowerService.iconColor
+            onClicked: root.navigate("energy")
+        }
+
+        OverviewTile {
+            label: qsTr("System health")
+            symbol: "utilities-system-monitor-symbolic"
+            status: qsTr("CPU %1% · RAM %2%").arg(Math.round(Stats.cpuPercent)).arg(Math.round(Stats.memoryPercent))
+            statusColor: Math.max(Stats.cpuPercent, Stats.memoryPercent, Stats.rootDiskPercent) >= 90
+                ? Config.styling.critical : Config.colors.blue
+            onClicked: root.navigate("stats")
         }
     }
 
@@ -96,10 +90,7 @@ DashboardPage {
         title: qsTr("Audio")
         subtitle: AudioService.outputDeviceName
         iconName: AudioService.outputIconName
-        iconColor: AudioService.outputMuted
-            ? Config.styling.critical
-            : AudioService.outputIconColor
-        titleColor: iconColor
+        iconColor: AudioService.outputIconColor
         screenState: root.screenState
         targetTab: "audio"
 
@@ -108,211 +99,50 @@ DashboardPage {
             title: qsTr("Output")
             iconName: AudioService.outputIconName
             iconColor: AudioService.outputIconColor
-            valueText: AudioService.defaultSink ? `${AudioService.outputVolume}%` : ""
-            from: 0
-            to: 100
+            valueText: AudioService.defaultSink ? AudioService.outputVolume + "%" : ""
             value: AudioService.outputVolume
-            stepSize: 1
             iconEnabled: !!AudioService.defaultSink
             sliderEnabled: !!AudioService.defaultSink && !AudioService.outputMuted
             accentColor: AudioService.outputMuted ? Config.styling.critical : Config.colors.blue
             onIconClicked: AudioService.toggleOutputMute()
             onValueModified: value => AudioService.setOutputVolume(value)
         }
+
+        MediaPlayerCard {
+            Layout.fillWidth: true
+            compact: true
+            player: root.activePlayer
+            playerCount: root.players.length
+            onOpenAudioRequested: root.navigate("audio")
+        }
     }
 
-    NavigableSectionHeader {
+    DashboardSection {
         Layout.fillWidth: true
         visible: Brightness.available
-        title: qsTr("Display and power")
-        subtitle: qsTr("Brightness and energy settings")
+        title: qsTr("Display")
         iconName: Brightness.iconName
         iconColor: Config.colors.yellow
-        titleColor: iconColor
-        screenState: root.screenState
-        targetTab: "energy"
 
         LabeledSlider {
             Layout.fillWidth: true
             label: qsTr("Brightness")
-            iconName: Brightness.iconName
             value: Brightness.percent
-            from: 0
-            to: 100
-            valueText: `${Brightness.percent}%`
+            valueText: Brightness.percent + "%"
             onValueCommitted: value => Brightness.setPercent(value)
         }
     }
 
-    NavigableSectionHeader {
+    DashboardSection {
         Layout.fillWidth: true
-        title: qsTr("Network")
-        subtitle: root.connectionSummary
-        iconName: NetworkService.wifiEnabled
-            ? "network-wireless-symbolic"
-            : "network-wireless-offline-symbolic"
-        iconColor: NetworkService.connected
-            ? Config.colors.green
-            : (NetworkService.wifiEnabled ? Config.styling.warning : Config.styling.text1)
-        titleColor: iconColor
-        screenState: root.screenState
-        targetTab: "wifi"
-        sectionPadding: Config.spacing.xs
-        contentSpacing: 3
+        visible: tray.items.length > 0
+        title: qsTr("Background applications")
+        iconName: "applications-system-symbolic"
 
-        DashboardSwitchRow {
+        TrayStrip {
+            id: tray
             Layout.fillWidth: true
-            label: qsTr("Wi-Fi")
-            subtitle: root.connectionSummary
-            iconName: NetworkService.wifiEnabled
-                ? "network-wireless-symbolic"
-                : "network-wireless-offline-symbolic"
-            iconColor: NetworkService.connected
-                ? Config.colors.green
-                : (NetworkService.wifiEnabled ? Config.styling.warning : Config.styling.text1)
-            enabled: NetworkService.wifiHardwareEnabled
-            checked: NetworkService.wifiEnabled
-            onToggled: checked => NetworkService.setWifiEnabled(checked)
-        }
-
-        DashboardSwitchRow {
-            Layout.fillWidth: true
-            label: qsTr("VPN")
-            subtitle: root.vpnSummary
-            iconName: VpnService.iconName
-            iconColor: VpnService.iconColor
-            enabled: VpnService.available && !VpnService.connecting
-            checked: VpnService.connected || VpnService.connecting
-            onToggled: checked => checked ? VpnService.connect(null) : VpnService.disconnect()
-        }
-    }
-
-    NavigableSectionHeader {
-        Layout.fillWidth: true
-        title: qsTr("Bluetooth")
-        subtitle: root.bluetoothSummary
-        iconName: BluetoothService.enabled
-            ? "bluetooth-symbolic"
-            : "bluetooth-disabled-symbolic"
-        iconColor: BluetoothService.enabled
-            ? Config.styling.bluetooth
-            : Config.styling.text1
-        titleColor: iconColor
-        screenState: root.screenState
-        targetTab: "bluetooth"
-        sectionPadding: Config.spacing.xs
-
-        DashboardSwitchRow {
-            Layout.fillWidth: true
-            label: qsTr("Bluetooth")
-            subtitle: root.bluetoothSummary
-            iconName: BluetoothService.enabled
-                ? "bluetooth-symbolic"
-                : "bluetooth-disabled-symbolic"
-            iconColor: BluetoothService.enabled
-                ? Config.styling.bluetooth
-                : Config.styling.text1
-            enabled: BluetoothService.available
-            checked: BluetoothService.enabled
-            onToggled: checked => BluetoothService.setEnabled(checked)
-        }
-    }
-
-    NavigableSectionHeader {
-        Layout.fillWidth: true
-        visible: PowerService.hasBattery
-        compact: true
-        title: qsTr("Battery %1%").arg(PowerService.batteryPercent)
-        subtitle: PowerService.statusText
-        iconName: PowerService.iconName
-        iconColor: PowerService.iconColor
-        titleColor: iconColor
-        screenState: root.screenState
-        targetTab: "energy"
-    }
-
-    NavigableSectionHeader {
-        Layout.fillWidth: true
-        compact: true
-        title: qsTr("Notifications (%1)").arg(NotificationCenter.count)
-        subtitle: NotificationCenter.doNotDisturbEnabled
-            ? qsTr("Do Not Disturb enabled")
-            : qsTr("Do Not Disturb disabled")
-        iconName: NotificationCenter.doNotDisturbEnabled
-            ? "notifications-disabled-symbolic"
-            : "bell-symbolic"
-        iconColor: NotificationCenter.doNotDisturbEnabled
-            ? Config.colors.mauve
-            : (NotificationCenter.count > 0 ? Config.colors.yellow : Config.styling.text1)
-        titleColor: iconColor
-        screenState: root.screenState
-        targetTab: "notifications"
-        accessory: Component {
-            RowLayout {
-                spacing: Config.spacing.xxs
-
-                Text {
-                    text: qsTr("DND")
-                    color: Config.styling.text1
-                    font.pixelSize: 12
-                    font.bold: true
-                }
-
-                DashboardToggleSwitch {
-                    Accessible.name: qsTr("Do Not Disturb")
-                    checked: NotificationCenter.doNotDisturbEnabled
-                    onToggled: NotificationCenter.setDoNotDisturb(checked)
-                }
-            }
-        }
-    }
-
-    NavigableSectionHeader {
-        Layout.fillWidth: true
-        title: qsTr("System health")
-        subtitle: qsTr("CPU, memory, and storage")
-        iconName: "utilities-system-monitor-symbolic"
-        iconColor: root.observationColor(cpuObservation, Config.colors.blue)
-        titleColor: iconColor
-        screenState: root.screenState
-        targetTab: "stats"
-
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 3
-            columnSpacing: Config.spacing.xs
-            rowSpacing: 0
-            uniformCellWidths: true
-
-            RadialMetric {
-                Layout.fillWidth: true
-                compact: true
-                label: qsTr("RAM")
-                iconName: "computer-symbolic"
-                percent: Stats.memoryPercent
-                accentColor: root.percentColor(Stats.memoryPercent, Config.colors.blue, 85, 90)
-                emphasized: Stats.memoryPercent >= memoryObservation.warningThreshold
-            }
-
-            RadialMetric {
-                Layout.fillWidth: true
-                compact: true
-                label: qsTr("CPU")
-                iconName: "utilities-system-monitor-symbolic"
-                percent: Stats.cpuPercent
-                accentColor: root.percentColor(Stats.cpuPercent, Config.colors.blue, 75, 90)
-                emphasized: cpuObservation.promoted
-            }
-
-            RadialMetric {
-                Layout.fillWidth: true
-                compact: true
-                label: qsTr("Storage")
-                iconName: "drive-harddisk-symbolic"
-                percent: Stats.rootDiskPercent
-                accentColor: root.percentColor(Stats.rootDiskPercent, Config.colors.peach, 75, 90)
-                emphasized: Stats.rootDiskPercent >= storageObservation.warningThreshold
-            }
+            Layout.preferredHeight: implicitHeight
         }
     }
 
@@ -321,7 +151,6 @@ DashboardPage {
         title: qsTr("Session")
         iconName: "system-shutdown-symbolic"
         iconColor: Config.colors.red
-        titleColor: Config.colors.red
 
         SessionActionsGrid {
             Layout.fillWidth: true

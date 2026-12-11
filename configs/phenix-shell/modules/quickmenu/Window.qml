@@ -149,6 +149,24 @@ PanelWindow {
         }
     }
 
+    function layoutReport() {
+        const pages = [];
+        for (let i = 0; i < root.dashboardTabs.length; ++i) {
+            const loader = selection.itemAt(i);
+            const page = loader?.item;
+            pages.push({
+                tab: root.dashboardTabs[i],
+                loaded: !!page,
+                width: page?.width || 0,
+                height: page?.height || 0,
+                contentHeight: page?.implicitHeight || 0,
+                mediaPlayerCount: page?.mediaPlayerCount || 0,
+                activeMediaTitle: page?.activePlayer?.trackTitle || ""
+            });
+        }
+        return { width: panelCard.width, height: panelCard.height, pages: pages };
+    }
+
     function configureLoadedPage(loader) {
         if (!loader || !loader.item)
             return;
