@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import Quickshell
 import "RowText.js" as RowText
+import "RowProjection.js" as RowProjection
 import Qt.labs.qmlmodels
 import qs.animations as Animations
 import qs.components
@@ -26,6 +27,7 @@ Rectangle {
     readonly property int switchActionButtonWidth: 40
     property int treeRowHeight: 44
     property string treeStructureSignature: ""
+    property int treeModelRevision: 0
     LauncherControlObservation {
         id: observation
         control: root.result.control || null
@@ -42,13 +44,7 @@ Rectangle {
     readonly property string effectiveIconName: observation.iconName
     readonly property var effectiveIconColor: observation.iconColor
 
-    readonly property var defaultAction: {
-        var actions = result.actions || [];
-        for (var i = 0; i < actions.length; i += 1) {
-            if (actions[i].default) return actions[i];
-        }
-        return actions[0] || null;
-    }
+    readonly property var defaultAction: RowProjection.defaultAction(result)
     readonly property string visibleBreadcrumb: result.breadcrumbText === undefined
         ? (result.breadcrumbs || result.path || []).join(" > ") : result.breadcrumbText
     readonly property bool effectiveActionHint: showActionHint && (!result.display || result.display.showActionHint !== false)
@@ -520,16 +516,17 @@ Rectangle {
         var next = root.buildTreeRows(root.result.children || []);
         // Values and switch state are read from live row DTOs; changing them
         // must not reset TreeView delegates or cancel an in-progress gesture.
-        var signature = JSON.stringify(next, function(key, value) {
-            return key === "switchState" || key === "value" ? undefined : value;
-        });
+        const signature = RowProjection.structureSignature(next);
         if (signature === root.treeStructureSignature)
             return;
         root.treeStructureSignature = signature;
         var shouldResetAnimation = resetAnimation === undefined ? true : resetAnimation;
         var generation = shouldResetAnimation ? root.resetTreeAnimation() : root.treeAnimationGeneration;
+        const revision = ++root.treeModelRevision;
         treeModel.rows = next;
         Qt.callLater(function() {
+            if (!root || root.treeModelRevision !== revision)
+                return;
             root.expandDefaultTreeRows();
             root.syncControllerTreeView();
             if (shouldResetAnimation)
@@ -572,59 +569,16 @@ Rectangle {
     }
 
     function defaultActionLabelFor(row) {
-        if (!row || !row.actions || (row.display && row.display.showActionHint === false)) return "";
-        for (var i = 0; i < row.actions.length; i += 1) {
-            if (row.actions[i].default) return row.actions[i].label || "";
-        }
-        return row.actions.length > 0 ? (row.actions[0].label || "") : "";
+        return RowProjection.defaultActionLabel(row);
     }
 
     function buildTreeRows(children, parentRow) {
-        if (parentRow === undefined) parentRow = root.result;
-        var parentTitle = parentRow.title || "";
-        if (!children || !children.length) return [];
-        var out = [];
-        for (var i = 0; i < children.length; i += 1) {
-            var child = children[i];
-            var treeRow = {
-                title: child.title || "",
-                subtitle: child.subtitle === parentTitle ? "" : child.subtitle || "",
-                icon: Logic.PresentationContext.nestedIcon(child, parentRow),
-                iconColor: child.iconColor || "",
-                labelMatches: child.labelMatches || [],
-                subtitleMatches: child.subtitleMatches || [],
-                switchState: child.switchState === true,
-                hasActions: !!(child.actions && child.actions.length > 0),
-                hasSwitchActions: !!root.hasSwitchActions(child),
-                defaultActionLabel: root.defaultActionLabelFor(child),
-                executable: !!child.executable,
-                key: child.id || child.nodeId || String(i),
-                filterable: !!child.filterable,
-                lazy: !!child.lazy,
-                control: null,
-                alwaysExpanded: child.alwaysExpanded === true,
-                presentation: child.presentation || null
-            };
-            if (child.control)
-                treeRow.control = child.control;
-            if (child.children && child.children.length > 0)
-                treeRow.rows = root.buildTreeRows(child.children, child);
-            else if (child.lazy)
-                treeRow.rows = [];
-            out.push(treeRow);
-        }
-        return out;
+        return RowProjection.buildTreeRows(children, parentRow === undefined ? root.result : parentRow,
+            (child, parent) => Logic.PresentationContext.nestedIcon(child, parent));
     }
 
     function hasSwitchActions(row) {
-        if (!row)
-            return false;
-        if (row.switchActions && (row.switchActions.on || row.switchActions.off || row.switchActions.toggle))
-            return true;
-        if (row.switchState === null || row.switchState === undefined)
-            return false;
-        var actions = row.actions || [];
-        return actions.some(function(action) { return action && (action.id === "on" || action.id === "off" || action.id === "toggle"); });
+        return RowProjection.hasSwitchActions(row);
     }
 
     function controlMetrics() {
@@ -679,11 +633,7 @@ Rectangle {
     }
 
     function defaultActionFor(row) {
-        var actions = row && row.actions || [];
-        for (var i = 0; i < actions.length; i += 1) {
-            if (actions[i].default) return actions[i];
-        }
-        return actions[0] || null;
+        return RowProjection.defaultAction(row);
     }
 
     function scoreColor(score) {
