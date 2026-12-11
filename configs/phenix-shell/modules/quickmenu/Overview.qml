@@ -134,7 +134,7 @@ DashboardPage {
 
     DashboardSection {
         Layout.fillWidth: true
-        visible: tray.visible
+        visible: tray.items.length > 0
         title: qsTr("Background applications")
         iconName: "applications-system-symbolic"
 

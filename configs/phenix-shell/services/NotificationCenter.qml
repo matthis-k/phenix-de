@@ -215,12 +215,12 @@ Singleton {
     NotificationServer {
         id: server
         actionsSupported: true
-        actionIconsSupported: true
+        actionIconsSupported: false
         bodySupported: true
-        bodyHyperlinksSupported: true
-        bodyMarkupSupported: true
+        bodyHyperlinksSupported: false
+        bodyMarkupSupported: false
         imageSupported: true
-        bodyImagesSupported: true
+        bodyImagesSupported: false
         persistenceSupported: true
         keepOnReload: true
 
