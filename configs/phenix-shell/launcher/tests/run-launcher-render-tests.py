@@ -304,6 +304,13 @@ class Replay:
                 round(c["x"] + c["width"]), round(c["y"] + c["height"])))
             extrema = crop.getextrema()
             self.check(name + ":nonblank-render", any(hi - lo >= 16 for lo, hi in extrema))
+            if self.args.suite == "policies":
+                # In the pinned desktop fixture, pure magenta checkerboards
+                # are failed icon-provider placeholders, not theme colors.
+                placeholder_pixels = sum(count for count, (r, g, b) in crop.getcolors(crop.width * crop.height)
+                                         if r >= 180 and b >= 180 and g <= 20 and abs(r - b) <= 10)
+                self.report["captures"][-1]["placeholder_pixels"] = placeholder_pixels
+                self.check(name + ":no-missing-icon-placeholder", placeholder_pixels < 20)
         time.sleep(0.35)
         repeat = self.output / (name + "-repeat.png")
         self.screenshot(repeat)

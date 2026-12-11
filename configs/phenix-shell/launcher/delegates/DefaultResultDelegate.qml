@@ -9,6 +9,7 @@ import qs.animations as Animations
 import qs.components
 import qs.services
 import ".." as Launcher
+import "../logic/" as Logic
 
 Rectangle {
     id: root
@@ -589,8 +590,9 @@ Rectangle {
         return row.actions.length > 0 ? (row.actions[0].label || "") : "";
     }
 
-    function buildTreeRows(children, parentTitle) {
-        if (parentTitle === undefined) parentTitle = root.result.title || "";
+    function buildTreeRows(children, parentRow) {
+        if (parentRow === undefined) parentRow = root.result;
+        var parentTitle = parentRow.title || "";
         if (!children || !children.length) return [];
         var out = [];
         for (var i = 0; i < children.length; i += 1) {
@@ -598,7 +600,7 @@ Rectangle {
             var treeRow = {
                 title: child.title || "",
                 subtitle: child.subtitle === parentTitle ? "" : child.subtitle || "",
-                icon: child.icon || "",
+                icon: Logic.PresentationContext.nestedIcon(child, parentRow),
                 iconColor: child.iconColor || "",
                 labelMatches: child.labelMatches || [],
                 subtitleMatches: child.subtitleMatches || [],
@@ -617,7 +619,7 @@ Rectangle {
             if (child.control)
                 treeRow.control = child.control;
             if (child.children && child.children.length > 0)
-                treeRow.rows = root.buildTreeRows(child.children, child.title || "");
+                treeRow.rows = root.buildTreeRows(child.children, child);
             else if (child.lazy)
                 treeRow.rows = [];
             out.push(treeRow);

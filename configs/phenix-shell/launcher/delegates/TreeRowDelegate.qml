@@ -167,7 +167,7 @@ Rectangle {
             Icon {
                 visible: !!root.effectiveIconName && root.effectiveIconName !== "system-search"
                 iconName: root.effectiveIconName
-                fallbackIconName: "system-search"
+                fallbackIconName: "application-x-executable"
                 color: root.effectiveIconColor
                 implicitSize: 20
                 Layout.preferredWidth: 20

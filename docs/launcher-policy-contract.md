@@ -52,3 +52,9 @@ For example the Applications namespace contains independently ranked apps. Unles
 the namespace itself is the requested subject, it is transparent: its children
 enter global ranking without competing for a single takeover slot. Mark this
 explicitly with `behavior.collectionRoot`; do not infer it from child count.
+
+Nested application actions do not repeat their owner's icon or owner-name subtitle.
+Distinct action icons and control icons remain. Missing-icon fallback uses a
+known application icon. The pinned screenshot fixture also rejects the magenta
+checkerboard placeholder observed in real CI output; this is a fixture-specific
+pixel assertion, not a universal prohibition on magenta in user themes.

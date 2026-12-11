@@ -40,6 +40,13 @@ QtObject {
         check("projected-owner-context", Logic.PresentationContext.visibleBreadcrumbText({node:owner}, "intent-projection", true, {}) === "Aurora Browser");
         check("nested-child-no-repeated-context", Logic.PresentationContext.visibleBreadcrumbText(leaf, "group-child", false, {}) === "");
         check("ordinary-app-no-generic-root-label", Logic.PresentationContext.visibleBreadcrumbText({node:owner}, "standalone", false, {}) === "");
+        var app = {source:"desktop", icon:"web-browser"};
+        check("inherited-app-icon-not-repeated", Logic.PresentationContext.nestedIcon(
+            {source:"desktop", icon:"web-browser"}, app) === "");
+        check("distinct-action-icon-retained", Logic.PresentationContext.nestedIcon(
+            {source:"desktop", icon:"window-new"}, app) === "window-new");
+        check("control-icon-retained", Logic.PresentationContext.nestedIcon(
+            {source:"desktop", icon:"web-browser", control:{kind:"slider"}}, app) === "web-browser");
         return { passed: results.every(function(r) { return r.passed; }), results: results };
     }
 }

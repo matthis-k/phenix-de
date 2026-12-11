@@ -61,6 +61,15 @@ Singleton {
             String(action.label || "").toLowerCase() === "run" && !node.dangerous);
     }
 
+    function nestedIcon(child, parent) {
+        if (!child) return "";
+        // Keep semantic control icons and distinct secondary-action icons.
+        // An inherited application icon conveys nothing twice inside a group.
+        if (parent && child.source === "desktop" && !child.control &&
+                child.icon === parent.icon) return "";
+        return child.icon || "";
+    }
+
     function emptyContext() {
         return {
             placement: "standalone",
