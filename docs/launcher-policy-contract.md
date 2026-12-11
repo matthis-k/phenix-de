@@ -58,3 +58,76 @@ Distinct action icons and control icons remain. Missing-icon fallback uses a
 known application icon. The pinned screenshot fixture also rejects the magenta
 checkerboard placeholder observed in real CI output; this is a fixture-specific
 pixel assertion, not a universal prohibition on magenta in user themes.
+
+
+## Scoped search continuation — architecture target
+
+A separator is syntax, not a presentation decision. A query can request
+continuation within a resolved subject. This is shared by desktop actions,
+service namespaces, directory paths and explicit backend routing. Keep the
+existing policy registry and deterministic reducers; extend the contract
+instead of adding independent whitespace branches.
+
+### Boundaries
+
+1. Query parsing preserves raw input, token ranges, separators and explicit
+   route syntax. It must not choose expansion, promotion or default actions.
+   A syntax policy interprets a boundary as a continuation request, using the
+   selected grammar (e.g. space for textual queries, slash for path segments).
+2. Routing selects eligible providers; scope resolution/token flow identifies
+   the subject and unconsumed terms. An explicit provider prefix can establish
+   a root scope even with no remaining terms. An owner name can establish a
+   scope only with sufficient identity evidence, not merely descendant score.
+3. A scope-continuation policy resolves one structured decision for each
+   matched scope. Suggested fields: scopeId, intent (match/explore/refine),
+   residualTokens, childSelection (none/all/matching), reason and provenance.
+   Exact path resolution and lazy loading are provider responsibilities.
+4. Candidate traversal, child evaluation and representation consume that
+   decision. They do not inspect literal whitespace or slash characters.
+   Takeover remains a separate representation policy: explicit exploration
+   retains context; refining may promote a dominant child or group contenders.
+5. Delegates render the effective representation and action. No syntax rules
+   belong in visual delegates.
+
+Scope resolution can be ambiguous: do not convert the best fuzzy match into
+an exclusive scope merely because the user typed a separator. Preserve
+independent matching scopes and expose ambiguity rather than inventing intent.
+Continuation is a declarative property of the current query, not sticky UI
+state or a record of what keys were previously pressed. Removing a boundary
+must reverse its effect. A complete child query followed by a boundary may
+continue into that child if it has browseable descendants; it must not
+automatically expand unrelated siblings.
+
+### Migration audit
+
+- QueryTokenizer currently produces lastTokenEmpty; TokenFlow forwards it.
+- IndexBuilder directly uses it to select preview children.
+- Evaluate bypasses candidate pruning using its own trailing-browse predicate.
+- IntentProjection rejects every query with a trailing space.
+- ResultShaping uses an implicit high-priority direct expansion and a separate
+  takeover override.
+- ExpandRetainPolicies, NestingPolicies and ExpandOnTrailingSpace interpret
+  the same syntax independently. Consolidate overlapping registrations and
+  remove the implicit bypass after equivalent explicit policy tests pass.
+- FileQueryParser independently parses ~, /, file://, @file and mixed queries.
+  FilesBackend handles participation and path mode separately. Keep its path
+  grammar and path resolution, but emit the shared scope decision; empty
+  file-prefix routing, lazy directory children and real file listings need
+  end-to-end verification. The existing file fixture bypasses path parsing.
+- Evaluation/debug output must expose the syntax evidence, resolved scope,
+  selected continuation policy and effective representation.
+
+### Acceptance cases
+
+Parent name (no boundary) yields parent subject; parent plus trailing
+boundary explores children; adding a residual token filters children;
+removing the boundary restores the previous subject. Partial owner names,
+unknown residual tokens, competing siblings, unrelated matching applications,
+multiple levels, empty prefix scopes, absolute paths and home-relative paths
+need coverage. Literal spaces in filenames must remain valid in the file
+grammar. Test the same invariants for synthetic desktop and real isolated
+filesystem fixtures, using fixed and seeded variations; never assume that a
+passing desktop replay establishes correct file exploration.
+
+This section is an architecture target, not a claim that the migration or
+the file-browsing replay is implemented.
