@@ -48,6 +48,10 @@ Rectangle {
         }
         return actions[0] || null;
     }
+    readonly property string visibleBreadcrumb: result.breadcrumbText === undefined
+        ? (result.breadcrumbs || result.path || []).join(" > ") : result.breadcrumbText
+    readonly property bool effectiveActionHint: showActionHint && (!result.display || result.display.showActionHint !== false)
+        && !!defaultAction && !(result.source === "desktop" && String(defaultAction.label || "").toLowerCase() === "run")
     readonly property int childCount: (result.children || []).length
     readonly property bool hasTreeChildren: childCount > 0
     readonly property bool confirming: controller && result.id ? controller.pendingConfirmId === result.id : false
@@ -152,7 +156,7 @@ Rectangle {
                 RowLayout {
                     spacing: Config.spacing.xxs
                     Layout.fillWidth: true
-                    readonly property bool hasBreadcrumbs: (root.result.breadcrumbText || (root.result.breadcrumbs || root.result.path || []).length > 0)
+                    readonly property bool hasBreadcrumbs: root.visibleBreadcrumb.length > 0
                     visible: hasBreadcrumbs || opacity > 0
                     opacity: hasBreadcrumbs ? 1 : 0
 
@@ -160,7 +164,7 @@ Rectangle {
                     }
 
                     Text {
-                        text: root.result.breadcrumbText || ""
+                        text: root.visibleBreadcrumb
                         visible: text.length > 0
                         color: Config.styling.text2
                         font.pixelSize: 11
@@ -169,31 +173,7 @@ Rectangle {
                         Layout.fillWidth: true
                     }
 
-                    Repeater {
-                        model: root.result.breadcrumbText ? [] : root.result.breadcrumbs || root.result.path || []
 
-                        RowLayout {
-                            spacing: Config.spacing.xxs
-
-                            Text {
-                                text: modelData
-                                color: Config.styling.text2
-                                font.pixelSize: 12
-                                elide: Text.ElideRight
-                                maximumLineCount: 1
-                            }
-
-                            Icon {
-                                iconName: "pan-end-symbolic"
-                                fallbackIconName: "pan-end-symbolic"
-                                color: Config.styling.text2
-                                implicitSize: 12
-                                Layout.preferredWidth: 12
-                                Layout.preferredHeight: 12
-                                visible: index !== (root.result.breadcrumbs || root.result.path || []).length - 1
-                            }
-                        }
-                    }
                 }
 
                 RowLayout {
@@ -228,7 +208,7 @@ Rectangle {
             }
 
             Item {
-                visible: root.confirming || (root.showActionHint && !!root.defaultAction && !switchColumn.visible && !sliderColumn.visible)
+                visible: root.confirming || (root.effectiveActionHint && !switchColumn.visible && !sliderColumn.visible)
                 Layout.preferredWidth: 92
                 Layout.minimumWidth: 92
                 Layout.alignment: Qt.AlignVCenter
@@ -258,7 +238,7 @@ Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.showActionHint && root.defaultAction && !root.confirming ? root.defaultAction.label : ""
+                    text: root.effectiveActionHint && !root.confirming ? root.defaultAction.label : ""
                     visible: (text.length > 0 && !switchColumn.visible && !sliderColumn.visible) || opacity > 0
                     opacity: text.length > 0 && !switchColumn.visible && !sliderColumn.visible ? 1 : 0
                     color: Config.styling.text1
@@ -602,21 +582,22 @@ Rectangle {
     }
 
     function defaultActionLabelFor(row) {
-        if (!row || !row.actions) return "";
+        if (!row || !row.actions || (row.display && row.display.showActionHint === false)) return "";
         for (var i = 0; i < row.actions.length; i += 1) {
             if (row.actions[i].default) return row.actions[i].label || "";
         }
         return row.actions.length > 0 ? (row.actions[0].label || "") : "";
     }
 
-    function buildTreeRows(children) {
+    function buildTreeRows(children, parentTitle) {
+        if (parentTitle === undefined) parentTitle = root.result.title || "";
         if (!children || !children.length) return [];
         var out = [];
         for (var i = 0; i < children.length; i += 1) {
             var child = children[i];
             var treeRow = {
                 title: child.title || "",
-                subtitle: child.subtitle || "",
+                subtitle: child.subtitle === parentTitle ? "" : child.subtitle || "",
                 icon: child.icon || "",
                 iconColor: child.iconColor || "",
                 labelMatches: child.labelMatches || [],
@@ -636,7 +617,7 @@ Rectangle {
             if (child.control)
                 treeRow.control = child.control;
             if (child.children && child.children.length > 0)
-                treeRow.rows = root.buildTreeRows(child.children);
+                treeRow.rows = root.buildTreeRows(child.children, child.title || "");
             else if (child.lazy)
                 treeRow.rows = [];
             out.push(treeRow);

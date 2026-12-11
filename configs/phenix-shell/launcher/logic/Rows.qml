@@ -116,7 +116,11 @@ Singleton {
             if (switchDelta !== 0) return switchDelta;
             var structuralDepthDelta = structuralDepth(a) - structuralDepth(b);
             if (structuralDepthDelta !== 0) return structuralDepthDelta;
-            return effectiveMatchDepth(a) - effectiveMatchDepth(b);
+            var matchDelta = effectiveMatchDepth(a) - effectiveMatchDepth(b);
+            if (matchDelta !== 0) return matchDelta;
+            var aTitle = String(a.title || ""), bTitle = String(b.title || "");
+            return aTitle.length - bTitle.length || aTitle.localeCompare(bTitle)
+                || String(a.id || a.nodeId || "").localeCompare(String(b.id || b.nodeId || ""));
         });
     }
 

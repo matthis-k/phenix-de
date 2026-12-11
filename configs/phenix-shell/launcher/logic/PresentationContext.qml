@@ -35,6 +35,24 @@ Singleton {
         };
     }
 
+    // Semantic ancestry is kept separately from visible text. Backend roots
+    // are not meaningful owners; a promoted subject must still identify its
+    // real parent, even when the ordinary display policy is compact.
+    function visibleBreadcrumbText(ev, placement, projected, policy) {
+        policy = policy || {};
+        var mode = policy.breadcrumbMode || "default";
+        if (!projected && (mode === "hidden" || placement === "group-child")) return "";
+        var node = ev && ev.node;
+        if (!projected && node) node = node.parent;
+        var chain = [];
+        while (node && node.kind !== "root") {
+            if (node.kind !== "backend" && (!(node.behavior && node.behavior.visualRoot) || mode === "always"))
+                chain.unshift(node.label || node.id || "");
+            node = node.parent;
+        }
+        return dedupeAdjacent(chain.filter(Boolean)).join(" > ");
+    }
+
     function emptyContext() {
         return {
             placement: "standalone",

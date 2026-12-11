@@ -15,12 +15,15 @@ Singleton {
 
         for (var ci = 0; ci < childEvs.length; ci += 1) {
             var child = childEvs[ci];
-            if (!child.visible && !child.candidate) continue;
+            if (child.allowed === false || (!child.visible && !child.candidate)) continue;
             var childClaims = emitClaims(child, parentEv, ctx);
             claims = claims.concat(childClaims);
         }
 
-        claims.sort(function(a, b) { return b.strength - a.strength; });
+        claims.sort(function(a, b) {
+            return b.strength - a.strength || String(a.claimantId).localeCompare(String(b.claimantId))
+                || String(a.kind).localeCompare(String(b.kind));
+        });
         return claims;
     }
 
@@ -111,72 +114,81 @@ Singleton {
             return { decision: { accepted: false, reason: "no claims" }, reasons: [{ code: "no_claims", text: "no claims" }] };
         }
 
-        var bestClaim = claims[0];
-        var scoreDominance = false;
-
-        var retainParentWhenParentMatched = !!(args && args.retainParentWhenParentMatched);
-        var parentHasOwnMatch = !!(parentEv && (parentEv.ownVisible || (parentEv.ownScore || 0) > 0));
-
-        if (bestClaim.claimantId && bestClaim.targetId === parentEv.node.id) {
-            var claimantEv = findChildEv(parentEv, bestClaim.claimantId);
-            if (claimantEv && claimantEv.score && parentEv.score) {
-                scoreDominance = claimantEv.score > parentEv.score + 0.15;
-            }
+        var parentOwn = Number(parentEv.ownScoreBase === undefined ? parentEv.ownScore || 0 : parentEv.ownScoreBase);
+        var margin = Number(args && args.scoreMargin !== undefined ? args.scoreMargin : 0.15);
+        var tieMargin = Number(args && args.tieMargin !== undefined ? args.tieMargin : 0.06);
+        var byChild = Object.create(null);
+        // Multiple policies can vote for one child. They are corroboration,
+        // not multiple competing subjects. Only a genuinely dominant claim
+        // participates in takeover.
+        for (var i = 0; i < claims.length; i++) {
+            var claim = claims[i];
+            var child = findChildEv(parentEv, claim.claimantId);
+            if (!child || child.allowed === false || claim.targetId !== parentEv.node.id)
+                continue;
+            var own = Number(child.ownScoreBase === undefined ? child.ownScore || 0 : child.ownScoreBase);
+            var dominant = claim.kind === "defaultAction" || claim.kind === "structuralChildOwnMatch"
+                || (claim.kind === "selection" && own > parentOwn + margin);
+            if (!dominant) continue;
+            var previous = byChild[claim.claimantId];
+            if (!previous || claim.strength > previous.claim.strength)
+                byChild[claim.claimantId] = { claim: claim, own: own };
         }
+        var contenders = Object.keys(byChild).map(function(id) { return byChild[id]; });
+        contenders.sort(function(a, b) {
+            return b.claim.strength - a.claim.strength || b.own - a.own
+                || String(a.claim.claimantId).localeCompare(String(b.claim.claimantId));
+        });
+        if (!contenders.length)
+            return { decision: { accepted: false, reason: "no dominant child claim" },
+                reasons: [{ code: "no_dominant_claim", text: "No child can overtake its parent" }] };
 
-        var selectedOwnerId = bestClaim.claimantId || parentEv.node.id;
-        var defaultActionOwnerId = parentEv.node.id;
-        var suppressParentActions = false;
-        var retainParent = true;
-        var representation = "keep-parent";
-        var activation = "normal";
-        var reason = "";
-
-        var dominanceClaim = claims.filter(function(c) { return c.kind === "selection" || c.kind === "defaultAction" || c.kind === "structuralChildOwnMatch"; });
-        if (dominanceClaim.length > 0) {
-            var dc = dominanceClaim[0];
-            selectedOwnerId = dc.claimantId;
-            if (dc.kind === "defaultAction" || dc.kind === "structuralChildOwnMatch" || (dc.kind === "selection" && scoreDominance)) {
-                if (retainParentWhenParentMatched && parentHasOwnMatch) {
-                    defaultActionOwnerId = dc.claimantId;
-                    retainParent = true;
-                    representation = "nested-group";
-                    suppressParentActions = true;
-                    reason = "child selected, parent retained (retainParentWhenParentMatched): " + dc.reason;
-                } else {
-                    defaultActionOwnerId = dc.claimantId;
-                    retainParent = false;
-                    representation = "promote-child";
-                    suppressParentActions = true;
-                    reason = "child " + (dc.claimantId || "") + " dominates via " + dc.reason;
-                }
-            } else {
-                reason = "child " + (dc.claimantId || "") + " claims " + (dc.kind || "selection") + " via " + dc.reason;
-            }
-        } else {
-            reason = "no dominant claim, keeping parent";
-        }
-
-        if (parentEv.node && (parentEv.node.risk || parentEv.node.dangerous)) {
-            activation = "confirm";
-            reason += " (parent risk requires confirmation)";
-        }
-
+        var best = contenders[0];
+        var competing = contenders.filter(function(candidate) {
+            return best.claim.strength - candidate.claim.strength <= 0.05
+                && Math.abs(best.own - candidate.own) <= tieMargin;
+        });
+        var ambiguous = competing.length > 1;
+        var retain = ambiguous || (!!(args && args.retainParentWhenParentMatched)
+            && (parentEv.ownVisible || parentOwn > 0));
+        var owner = ambiguous ? "" : best.claim.claimantId;
+        var reason = ambiguous ? "several independently supported children; retain context"
+            : "dominant child: " + best.claim.reason;
         return {
             decision: {
                 accepted: true,
-                ownerId: selectedOwnerId,
-                representation: representation,
-                retainParent: retainParent,
-                suppressParentActions: suppressParentActions,
-                selectedOwnerId: selectedOwnerId,
-                defaultActionOwnerId: defaultActionOwnerId,
-                activation: activation,
+                ambiguous: ambiguous,
+                childIds: competing.map(function(c) { return c.claim.claimantId; }),
+                ownerId: owner,
+                representation: retain ? "nested-group" : "promote-child",
+                retainParent: retain,
+                suppressParentActions: true,
+                selectedOwnerId: owner,
+                defaultActionOwnerId: owner,
+                activation: parentEv.node.risk || parentEv.node.dangerous ? "confirm" : "normal",
                 includeAllChildren: false,
                 reason: reason
             },
-            reasons: [{ code: "default_accept", text: reason }]
+            reasons: [{ code: ambiguous ? "ambiguous_claims" : "dominant_claim", text: reason }]
         };
+    }
+
+    // Map local evidence positions back to token objects retained by TokenFlow.
+    // Repeated fields and repeated tokens must not inflate coverage.
+    function coveredTokens(ev, fallback) {
+        var tokens = ev.queryTokens || fallback || [];
+        var result = [];
+        var evidence = ev.ownEvidence || ev.evidence || [];
+        for (var i = 0; i < evidence.length; i++) {
+            var item = evidence[i];
+            if (item.field === "usage" || item.field === "recency") continue;
+            var indexes = item.tokenIndex !== undefined ? [item.tokenIndex] : item.tokenIndexes || [];
+            for (var j = 0; j < indexes.length; j++) {
+                var token = tokens[indexes[j]];
+                if (token && result.indexOf(token) < 0) result.push(token);
+            }
+        }
+        return result;
     }
 
     function findChildEv(parentEv, childId) {
@@ -213,28 +225,13 @@ Singleton {
         tracer.trace("explicitChildToken", function() { return { childId: childEv && childEv.node && childEv.node.id }; });
         var claims = [];
         if (!childEv.visible || !childEv.ownScore) return claims;
-        var tokens = ctx.query && ctx.query.tokens || [];
-
+        var tokens = parentEv.queryTokens || ctx.query && ctx.query.tokens || [];
         if (tokens.length === 0) return claims;
-
-        var childCovered = {};
-        var evidence = childEv.ownEvidence || childEv.evidence || [];
-        for (var ei = 0; ei < evidence.length; ei += 1) {
-            var e = evidence[ei];
-            if (e.tokenIndex !== undefined) childCovered[e.tokenIndex] = true;
-        }
-
-        var parentCovered = {};
-        var parentEvidence = parentEv.ownEvidence || parentEv.evidence || [];
-        for (var pi = 0; pi < parentEvidence.length; pi += 1) {
-            var pe = parentEvidence[pi];
-            if (pe.tokenIndex !== undefined) parentCovered[pe.tokenIndex] = true;
-        }
-
-        var uniqueTokens = 0;
-        for (var ti = 0; ti < tokens.length; ti += 1) {
-            if (childCovered[ti] && !parentCovered[ti]) uniqueTokens += 1;
-        }
+        var parentCovered = coveredTokens(parentEv, tokens);
+        var childCovered = coveredTokens(childEv, parentEv.tokenFlow && parentEv.tokenFlow.passed || tokens);
+        var uniqueTokens = childCovered.filter(function(token) {
+            return tokens.indexOf(token) >= 0 && parentCovered.indexOf(token) < 0;
+        }).length;
 
         if (uniqueTokens > 0) {
             claims.push({
@@ -256,31 +253,16 @@ Singleton {
         var tokenFlow = parentEv.tokenFlow;
         if (!tokenFlow || !tokenFlow.passed || tokenFlow.passed.length === 0) return claims;
 
-        var passedTokenIndexes = {};
-        var queryTokens = ctx.query && ctx.query.tokens || [];
-        for (var pti = 0; pti < tokenFlow.passed.length; pti += 1) {
-            var originalIndex = queryTokens.indexOf(tokenFlow.passed[pti]);
-            if (originalIndex >= 0)
-                passedTokenIndexes[originalIndex] = true;
-        }
-        var childEvidence = childEv.ownEvidence || childEv.evidence || [];
-        var coveredTokens = 0;
-
-        for (var ei = 0; ei < childEvidence.length; ei += 1) {
-            var e = childEvidence[ei];
-            if (e.tokenIndex !== undefined && passedTokenIndexes[e.tokenIndex]) {
-                coveredTokens += 1;
-            }
-        }
-
-        if (coveredTokens > 0) {
+        var covered = coveredTokens(childEv, tokenFlow.passed);
+        var coveredCount = tokenFlow.passed.filter(function(token) { return covered.indexOf(token) >= 0; }).length;
+        if (coveredCount === tokenFlow.passed.length && childEv.ownScore > 0) {
             claims.push({
                 claimantId: childEv.node.id,
                 targetId: parentEv.node.id,
                 kind: "defaultAction",
-                strength: 0.5 + (coveredTokens / tokenFlow.passed.length) * 0.3,
-                reason: "child-covers-passed-tokens: covers " + coveredTokens + " of " + tokenFlow.passed.length + " passed tokens",
-                evidence: [{ field: "passed-token-coverage", value: coveredTokens / tokenFlow.passed.length }]
+                strength: 0.5 + (coveredCount / tokenFlow.passed.length) * 0.3,
+                reason: "child-covers-passed-tokens: covers " + coveredCount + " of " + tokenFlow.passed.length + " passed tokens",
+                evidence: [{ field: "passed-token-coverage", value: coveredCount / tokenFlow.passed.length }]
             });
         }
 

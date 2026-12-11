@@ -186,6 +186,12 @@ Singleton {
             breadcrumbs = PresentationContext.dedupeAdjacent(chain.map(function(ancestor) { return ancestor.label || ancestor.id; }));
             breadcrumbText = breadcrumbs.join(" > ");
         }
+        // One projection of context, not a second fallback in the delegate.
+        var contextPolicy = displayPolicy.breadcrumbMode === "when-parent-dominates"
+            && !breadcrumbText && !(intentRow && intentRow.subjectSelected)
+            ? Object.assign({}, displayPolicy, { breadcrumbMode: "hidden" }) : displayPolicy;
+        breadcrumbText = PresentationContext.visibleBreadcrumbText(ev, placement,
+            !!(intentRow && intentRow.subjectSelected), contextPolicy);
         var projectedIcon = intentRow ? intentRow.icon : node.icon;
         var projectedIconColor = intentRow ? intentRow.iconColor : node.iconColor || null;
         var projectedScore = shapedItem && shapedItem.sortScore !== undefined ? shapedItem.sortScore : ev.score;
@@ -215,7 +221,7 @@ Singleton {
             expanded: state.expandedNodeIds[slotNode.id] || slotNode.kind === "backend",
             breadcrumbs: breadcrumbs,
             breadcrumbText: breadcrumbText,
-            display: Object.assign({ breadcrumbText: breadcrumbText, showBreadcrumbs: presCtx.showBreadcrumbs, showBackendBadge: presCtx.showBackendBadge, showActionHint: presCtx.showActionHint, density: presCtx.density }, displayPolicy),
+            display: Object.assign({ breadcrumbText: breadcrumbText, showBreadcrumbs: !!breadcrumbText, showBackendBadge: presCtx.showBackendBadge, showActionHint: presCtx.showActionHint, density: presCtx.density }, displayPolicy),
             labelMatches: copyRanges(rangesForField(rowEv.evidence, "label", node.id)),
             subtitleMatches: copyRanges(rangesForField(rowEv.evidence, "subtitle", node.id)),
             semantics: semantics,
@@ -251,6 +257,8 @@ Singleton {
             lazy: !!node.lazy,
             alwaysExpanded: !lockedSlot && (hasExplicitAlwaysExpanded(node)
                 ? node.behavior.alwaysExpanded !== false
+                : placement === "nested-group" && visibleChildren.length > 0
+                    ? true
                 : hasExplicitExpandPolicy(node)
                     ? shapedAsNestedGroup(shapedItem)
                     : (parentMatchShowsChildren(ev, ctx) || childHasGoodMatch(childRows) || switchHasResidualChildren(ev, ctx))),

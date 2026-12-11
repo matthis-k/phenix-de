@@ -34,3 +34,15 @@ The current candidate cap and fuzzy strategy are performance/recall trade-offs;
 measure their effect on larger inventories before changing defaults.
 Do not infer universal correctness from desktop-only fixtures: add system,
 network, file and service-state fixtures.
+
+## Parent takeover and presentation
+
+- Exact parent identity: render the parent; do not make children independently executable merely because the parent matched.
+- Trailing-space browse: retain the parent and expose its available children; do not resolve an arbitrary child.
+- Dominant child: promote that child only, or project it into the stable owner slot if configured. Preserve meaningful owner context and actual child action payload.
+- Competing supported siblings: retain a context-only parent and group the contenders. No arbitrary default action on the header.
+- No owner match: independently matching children may be promoted. Suppressing a parent does not itself make unmatched descendants visible.
+- Token evidence indexes are local to the evaluated query; coverage maps to token objects and is counted once per token. Several claims by one child are not sibling ambiguity.
+- The visible breadcrumb is separate from semantic ancestry. Do not repeat backend roots, already-visible parent labels or generic action hints in ordinary desktop results.
+
+The initial ambiguity tolerance (0.05 claim strength, 0.06 own score) is a provisional implementation choice, exposed to the takeover policy through its arguments where applicable. Review distributions from seeded runs before tuning.

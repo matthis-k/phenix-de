@@ -409,7 +409,10 @@ Singleton {
             visible: ctx.showHidden || ownVisible || retained.some(function(c) { return c.visible || ctx.showHidden; }) || (ctx.query.isEmpty && node.kind === "backend" && !directiveActive),
             visibleReason: ownVisible ? own.reason : (usageOrRecencyOnly ? "usage/recency only, no base evidence" : own.reason),
             children: profile.keepAllChildren ? retained : retained.sort(compareEvaluated),
-            tokenFlow: tokenFlow
+            tokenFlow: tokenFlow,
+            // Evidence token indexes are local to this evaluation, not the
+            // original query after one or more ancestors consumed tokens.
+            queryTokens: (query.tokens || []).slice()
         };
 
         result.scoreBundle = ScoreBundle.fromEvaluated(result, query);

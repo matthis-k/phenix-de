@@ -357,6 +357,10 @@ class Replay:
 
     def run_policies(self):
         require(self.ipc("policyMode").get("ok"), "Policy mode unavailable")
+        invariants = self.ipc("takeoverInvariants")
+        self.report["takeover_invariants"] = invariants
+        for result in invariants["results"]:
+            self.check("takeover:" + result["name"], result["passed"])
         self.settle("")
         rng = random.Random(self.args.seed)
         base_apps = [a for a in self.inventory if a["name"] in
@@ -404,6 +408,11 @@ class Replay:
         self.check("policy:child-without-parent-query",
                    any(r["title"] == "Private Window" for r in child["rows"]))
         self.capture("policy-03a-child-only", child["query"])
+        self.check("policy:child-only-owner-context", all(
+            row.get("breadcrumbText") and "Aurora Browser" in row["breadcrumbText"]
+            for row in child["rows"] if row["title"] == "Private Window"))
+        self.capture("policy-03d-full-owner-and-action", self.policy_search("Aurora Browser Private Window")["query"])
+        self.capture("policy-03e-unmatched-residual", self.policy_search("Aurora Browser zzzzz")["query"])
         expanded = self.policy_search("Aurora Browser ")
         self.check("policy:trailing-space-expands",
                    any(r["title"] == "Private Window" for r in expanded["rows"]))
