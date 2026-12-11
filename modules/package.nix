@@ -23,6 +23,19 @@
 
       waylandTools = import ./lib/wayland-tools.nix { inherit pkgs; };
 
+      # Backport the Nixpkgs 0.3.2 update without moving the shared Qt stack.
+      # Use the same derivation for the installed shell and its test shells.
+      quickshell = pkgs.quickshell.overrideAttrs (finalAttrs: _: {
+        version = "0.3.2";
+        src = pkgs.fetchFromGitea {
+          domain = "git.outfoxxed.me";
+          owner = "quickshell";
+          repo = "quickshell";
+          tag = "v${finalAttrs.version}";
+          hash = "sha256-lPbqsyAD5ZoGFMZ1eqAlTULfeP5Nwhy+XvOowF7BE+E=";
+        };
+      });
+
       shellRuntimeInputs =
         (with pkgs; [
           bash
@@ -35,13 +48,13 @@
           iproute2
           networkmanager
           python3
-          quickshell
           systemd
           util-linux
           uwsm
           wl-clipboard
           xdg-utils
         ])
+        ++ [ quickshell ]
         ++ waylandTools.packages;
 
       shellRuntimeCommands = [
@@ -96,7 +109,7 @@
             quickshell_args+=(--verbose)
           fi
 
-          exec quickshell -p "$config_dir" "''${quickshell_args[@]}" "$@"
+          exec ${pkgs.lib.getExe quickshell} -p "$config_dir" "''${quickshell_args[@]}" "$@"
         '';
       };
 
@@ -106,7 +119,7 @@
         postBuild = ''
           mkdir -p "$out/share/applications"
           ln -s \
-            ${pkgs.quickshell}/share/applications/org.quickshell.desktop \
+            ${quickshell}/share/applications/org.quickshell.desktop \
             "$out/share/applications/org.quickshell.desktop"
         '';
         meta.mainProgram = "phenix-shell";
@@ -145,7 +158,7 @@
       packages = {
         phenix-hyprland = configuredHyprland;
         phenix-shell = phenixShell;
-        inherit kitty;
+        inherit kitty quickshell;
         wayland-utils = waylandUtils;
         inherit (pkgs) fish starship;
       };
