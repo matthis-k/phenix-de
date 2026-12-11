@@ -529,7 +529,7 @@ Rectangle {
                 return;
             root.expandDefaultTreeRows();
             root.syncControllerTreeView();
-            if (shouldResetAnimation)
+            if (!root.treeAnimationSettled)
                 root.settleTreeAnimationLater(generation);
         });
     }
