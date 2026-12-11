@@ -741,7 +741,8 @@ class Replay:
         bottom = self.capture("07a-layout-bottom","volume")
         self.check("layout:bottom-position",bottom["visual"]["input"]["y"] >= bottom["visual"]["resultsFrame"]["y"]+bottom["visual"]["resultsFrame"]["height"]-1)
         self.check("layout:preserve-selection-bottom",bottom["selectedKey"]==original["selectedKey"] and bottom["queryRevision"]==original["queryRevision"])
-        self.check("layout:focus-bottom",bottom["visual"]["inputFocused"])
+        self.check("layout:focus-bottom",bottom["visual"]["inputLocalFocus"] and
+                   (not original["visual"]["inputFocused"] or bottom["visual"]["inputFocused"]))
         self.interact("setLayout",preset="split")
         split = self.capture("07b-layout-split","volume")
         self.check("layout:split-position",split["effectiveLayout"]=="split" and split["visual"]["input"]["x"]+split["visual"]["input"]["width"]<=split["visual"]["resultsFrame"]["x"]+1)
@@ -749,6 +750,10 @@ class Replay:
         value_before_split_key = self.control("volume","volume")["value"]
         self.key("-M","alt","-k","h","-m","alt")
         wait_for(lambda:self.control("volume","volume")["value"]==value_before_split_key-5,"split keyboard control")
+        self.key("-k","BackSpace")
+        wait_for(lambda:self.state()["query"]=="volum","native input after switching layout")
+        self.key("-s","20","e")
+        self.settle("volume")
         self.interact("setLayout",preset="top")
         top = self.capture("07c-layout-top","volume")
         self.check("layout:top-position",top["visual"]["input"]["y"]+top["visual"]["input"]["height"]<=top["visual"]["resultsFrame"]["y"]+1)

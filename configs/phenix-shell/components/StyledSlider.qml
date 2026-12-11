@@ -43,7 +43,7 @@ Slider {
             width: root.horizontal ? track.filled : track.width
             height: root.horizontal ? track.height : track.filled
             radius: Math.min(root.trackRadius, track.filled / 2)
-            topLeftRadius: root.vertical && root.position < 1 ? 0 : radius
+            topLeftRadius: (root.vertical || root.horizontal && track.reverse) && root.position < 1 ? 0 : radius
             topRightRadius: (root.vertical || root.horizontal && !track.reverse) && root.position < 1 ? 0 : radius
             bottomLeftRadius: root.horizontal && track.reverse && root.position < 1 ? 0 : radius
             bottomRightRadius: root.horizontal && !track.reverse && root.position < 1 ? 0 : radius
