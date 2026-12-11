@@ -32,7 +32,8 @@ Rectangle {
     property int contentSpacing: Config.spacing.xs
     property bool fillBodyHeight: false
 
-    readonly property bool globalDetailed: DashboardPresentation.detailed
+    property var presentationController: DashboardPresentation
+    readonly property bool globalDetailed: !!(presentationController && presentationController.detailed)
     readonly property bool forcedDetailed: globalDetailed || inheritedDetailed
     readonly property bool detailed: forcedDetailed || localDetailed
     readonly property string presentationMode: detailed
@@ -138,6 +139,7 @@ Rectangle {
             }
 
             DashboardDetailToggle {
+                objectName: "detailToggle"
                 visible: root.showDetailToggle
                 Layout.alignment: Qt.AlignVCenter
                 detailed: root.detailed

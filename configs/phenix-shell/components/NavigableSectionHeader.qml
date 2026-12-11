@@ -24,7 +24,8 @@ Rectangle {
     property int sectionPadding: Config.spacing.xs
     property int contentSpacing: Config.spacing.xs
 
-    readonly property bool globalDetailed: DashboardPresentation.detailed
+    property var presentationController: DashboardPresentation
+    readonly property bool globalDetailed: !!(presentationController && presentationController.detailed)
     readonly property bool forcedDetailed: globalDetailed || inheritedDetailed
     readonly property bool detailed: forcedDetailed || localDetailed
     readonly property string presentationMode: detailed
@@ -67,6 +68,7 @@ Rectangle {
 
             ActionButton {
                 id: navigationAction
+                objectName: "navigation"
 
                 Layout.fillWidth: true
                 Layout.minimumHeight: 36
@@ -158,6 +160,7 @@ Rectangle {
                 }
 
                 DashboardDetailToggle {
+                    objectName: "detailToggle"
                     visible: root.showDetailToggle
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                     detailed: root.detailed

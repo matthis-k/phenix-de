@@ -188,3 +188,7 @@ with cropped production widgets, declared properties, full screenshots and JSON
 state. Graph visibility overrides now live in GraphView rather than mutating the
 source graph's visible binding. Legends read the same pure visibility snapshot
 as the renderer. Source changes and collector revisions trigger redraws.
+
+### Presentation hierarchy
+
+Dashboard sections and navigable headers accept an injectable presentation controller (the production default is DashboardPresentation). Global and inherited detail modes override effective presentation, not local preferences. Adaptive sections do not instantiate hidden domain content, including when forced into detailed mode. The workbench includes nested sections, adaptive telemetry and navigation fixtures. Stable objectName paths identify child controls even when multiple sections contain identically named toggles.

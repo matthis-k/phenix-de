@@ -104,12 +104,16 @@ PanelWindow {
         }
         // Stable objectNames are public automation identities. Fixtures may
         // supply explicit target aliases for composites of multiple widgets.
-        function collectTargets(item) {
+        function collectTargets(item, prefix) {
             if (!item) return;
-            if (item.objectName) registerTarget(item.objectName,item);
-            for (var i=0;i<item.children.length;i++) collectTargets(item.children[i]);
+            var path = prefix;
+            if (item.objectName) {
+                path = prefix ? prefix + "." + item.objectName : item.objectName;
+                registerTarget(path,item);
+            }
+            for (var i=0;i<item.children.length;i++) collectTargets(item.children[i],path);
         }
-        collectTargets(sample);
+        collectTargets(sample,"");
         if (sample && sample.workbenchTargets) {
             Object.keys(sample.workbenchTargets).forEach(function(key) {
                 var item = sample.workbenchTargets[key];
