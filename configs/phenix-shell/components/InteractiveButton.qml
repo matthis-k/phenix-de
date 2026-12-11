@@ -46,7 +46,7 @@ Button {
 
     function scheduleToolTip() {
         root.hideToolTip();
-        if (!root.hovered || root.down || root.toolTipText === "")
+        if (!root.enabled || !root.hovered || root.down || root.toolTipText === "")
             return;
         if (root.toolTipDelay <= 0) {
             root.showToolTip();
@@ -56,7 +56,7 @@ Button {
     }
 
     function showToolTip() {
-        if (!root.hovered || root.down || root.toolTipText === "")
+        if (!root.enabled || !root.hovered || root.down || root.toolTipText === "")
             return;
         root._toolTipShown = true;
         if (root.toolTipTimeout > 0)
@@ -81,6 +81,7 @@ Button {
         id: toolTip
         parent: Overlay.overlay
         visible: parent !== null
+            && root.enabled
             && root._toolTipShown
             && root.hovered
             && !root.down
@@ -180,6 +181,7 @@ Button {
             root.scheduleToolTip();
     }
     onToolTipTextChanged: root.scheduleToolTip()
+    onEnabledChanged: if (!enabled) root.hideToolTip(); else root.scheduleToolTip()
     onBaseScaleChanged: updateScale()
     onHoveredScaleChanged: updateScale()
     onUnhoveredScaleChanged: updateScale()

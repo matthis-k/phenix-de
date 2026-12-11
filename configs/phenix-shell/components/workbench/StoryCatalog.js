@@ -7,17 +7,17 @@ function stories() {
     return [
         {id:"icon-button",title:"DashboardIconButton",source:"../DashboardIconButton.qml",
             defaults:{width:40,height:40,iconName:"system-search",fallbackIconName:"system-search",
-                toolTipText:"Search",accessibleName:"Search",active:false,enabled:true},
+                toolTipText:"Search",accessibleName:"Search",active:false,enabled:true,highlightSide:0},
             axes:{active:[false,true],enabled:[true,false],width:[28,40,64],iconName:["system-search","folder","nonexistent-phenix-icon"],highlightSide:[0,1,2,3],toolTipText:["Search",""]},
-            observe:["enabled","active","hovered","down","activeFocus","_toolTipShown"]},
+            observe:["enabled","active","hovered","down","activeFocus","_toolTipShown"],interaction:"button"},
         {id:"small-button",title:"SmallButton",source:"../SmallButton.qml",
             defaults:{width:144,height:32,text:"Apply",enabled:true,active:false,toolTipText:"Apply changes"},
             axes:{text:["Apply","Long action label",""],enabled:[true,false],active:[false,true],width:[112,180],fillOnHover:[true,false]},
-            observe:["enabled","active","hovered","down","activeFocus"]},
+            observe:["enabled","active","hovered","down","activeFocus"],interaction:"button"},
         {id:"confirm-button",title:"ConfirmSmallButton",source:"../ConfirmSmallButton.qml",
             defaults:{width:144,height:32,text:"Remove",confirmText:"Confirm removal",confirmTimeoutMs:1600,enabled:true},
             axes:{enabled:[true,false],width:[144,200],text:["Remove","Reset settings"],confirmTimeoutMs:[700,1600]},
-            observe:["enabled","confirming","hovered","down","activeFocus"]},
+            observe:["enabled","confirming","hovered","down","activeFocus"],interaction:"confirm"},
         {id:"slider",title:"StyledSlider",source:"../StyledSlider.qml",
             defaults:{width:240,height:32,from:0,to:100,value:50,stepSize:5,enabled:true},
             axes:{value:[0,50,100],enabled:[true,false],width:[120,240,360],stepSize:[1,5,20],handleSize:[12,20]},
@@ -25,7 +25,7 @@ function stories() {
         {id:"switch",title:"DashboardToggleSwitch",source:"../DashboardToggleSwitch.qml",
             defaults:{width:58,height:28,checked:false,enabled:true},
             axes:{checked:[false,true],enabled:[true,false],width:[48,58,80]},
-            observe:["enabled","checked","switchProgress","activeFocus"]},
+            observe:["enabled","checked","switchProgress","activeFocus"],interaction:"switch"},
         {id:"radial",title:"RadialMetric",source:"../RadialMetric.qml",
             defaults:{label:"CPU",iconName:"utilities-system-monitor",percent:42,detail:"8 cores",compact:false,emphasized:false},
             axes:{percent:[0,42,100],compact:[false,true],emphasized:[false,true],label:["CPU","Very long metric label"],detail:["","8 cores"]},
@@ -41,7 +41,7 @@ function stories() {
         {id:"legend",title:"LegendButton (graph fixture)",source:"LegendStory.qml",
             defaults:{width:142,height:32,seriesName:"CPU",initiallyVisible:true,enabled:true},
             axes:{seriesName:["CPU","RAM"],initiallyVisible:[true,false],enabled:[true,false],width:[118,180]},
-            observe:["enabled","effectiveChecked","seriesName","visibilityRevision"]}
+            observe:["enabled","effectiveChecked","seriesName","visibilityRevision"],interaction:"legend"}
     ];
 }
 

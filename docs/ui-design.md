@@ -143,3 +143,14 @@ checks cover activation, disabled controls, confirmation/cancel/timeout, slider
 continuity, switch animation and real legend-series visibility. JSON snapshots
 and screenshots are downloadable for each case; runtime QML errors fail the suite.
 This is a starting catalog, not proof of coverage of every existing QML widget.
+
+To exhaustively test one component rather than pairwise coverage:
+
+```sh
+nix develop .#launcher-visual --command python configs/phenix-shell/launcher/tests/run-launcher-render-tests.py --suite components --story icon-button --matrix exhaustive --output /tmp/phenix-component-review
+```
+
+Property combinations also exercise their declared native interaction type.
+Each capture includes the full workbench screenshot, cropped real widget, and
+JSON state. Missing-icon placeholder pixels fail the suite. A tooltip hover
+and exit test exercises the real pointer without invoking internal callbacks.

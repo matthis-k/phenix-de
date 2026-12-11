@@ -525,8 +525,11 @@ class Replay:
     def run_components(self):
         import sys
         sys.path.insert(0,str(SHELL / "components/workbench"))
-        from matrix import pairwise
+        from matrix import pairwise, exhaustive
         catalog = self.ipc("catalog")
+        if self.args.story:
+            catalog = [story for story in catalog if story["id"] == self.args.story]
+            require(catalog, "Unknown component story")
         self.report["catalog"] = catalog
         self.report["component_cases"] = []
         def select(story, props=None):
@@ -538,6 +541,13 @@ class Replay:
             state = self.state() if state is None else state
             image = self.output / (name + ".png")
             self.screenshot(image)
+            with Image.open(image) as rendered:
+                g=state["geometry"]
+                if g and g["visible"]:
+                    sample=rendered.convert("RGB").crop((round(g["x"]),round(g["y"]),round(g["x"]+g["width"]),round(g["y"]+g["height"])))
+                    sample.save(self.output/(name+"-widget.png"))
+                    placeholder=sum(r>=180 and b>=180 and g<=20 and abs(r-b)<=10 for r,g,b in sample.getdata())
+                    self.check(name+":no-placeholder",placeholder<20)
             (self.output / (name+".json")).write_text(json.dumps(state,indent=2))
             self.report["captures"].append({"name":name,"png":image.name,"state":name+".json"})
             return state
@@ -546,7 +556,7 @@ class Replay:
             return g and g["width"] > 0 and g["height"] > 0 and g["x"] >= stage["x"] - 1 and g["y"] >= stage["y"] - 1 and g["x"]+g["width"] <= stage["x"]+stage["width"]+1 and g["y"]+g["height"] <= stage["y"]+stage["height"]+1
         for story in catalog:
             sid = story["id"]
-            variants = pairwise(story["axes"],self.args.seed)
+            variants = exhaustive(story["axes"]) if self.args.matrix == "exhaustive" else pairwise(story["axes"],self.args.seed)
             snapshot(sid+"-default",select(sid))
             for i, props in enumerate(variants):
                 state = select(sid,props)
@@ -557,6 +567,27 @@ class Replay:
                     self.check(case+":geometry",geometry_ok(state))
                 self.report["component_cases"].append({"story":sid,"properties":props,"name":case})
                 snapshot(case)
+                # Behavior is checked for the declared property combinations,
+                # not just for the default story.
+                interaction = story.get("interaction")
+                if interaction:
+                    before = self.state()
+                    self.click(before["geometry"])
+                    after = self.state()
+                    enabled = before["properties"].get("enabled",True)
+                    if interaction=="button":
+                        self.check(case+":click",after["events"]["clicked"]==int(enabled))
+                    elif interaction=="switch":
+                        self.check(case+":toggle",after["properties"]["checked"]==(not before["properties"]["checked"] if enabled else before["properties"]["checked"]))
+                    elif interaction=="confirm":
+                        self.check(case+":arm",after["properties"]["confirming"]==enabled and after["events"]["confirmed"]==0)
+                        if enabled:
+                            self.key("-k","Escape")
+                            self.check(case+":cancel",not self.state()["properties"]["confirming"])
+                    elif interaction=="legend":
+                        self.check(case+":legend",after["properties"]["effectiveChecked"]==(not before["properties"]["effectiveChecked"] if enabled else before["properties"]["effectiveChecked"]))
+        if self.args.story:
+            return self.check_component_logs()
         s=select("small-button")
         self.click(s["geometry"])
         self.check("button:pointer-once",self.state()["events"]["clicked"]==1)
@@ -566,6 +597,14 @@ class Replay:
         s=select("small-button",{"enabled":False})
         self.click(s["geometry"])
         self.check("button:disabled-no-click",self.state()["events"]["clicked"]==0)
+        s=select("icon-button",{"toolTipText":"Search"})
+        g=s["geometry"]
+        self.command(str(self.pointer),str(self.args.width),str(self.args.height),str(round(g["x"]+g["width"]/2)),str(round(g["y"]+g["height"]/2)),"hover")
+        wait_for(lambda:self.state()["properties"]["_toolTipShown"],"native tooltip hover")
+        snapshot("icon-button-hover")
+        self.command(str(self.pointer),str(self.args.width),str(self.args.height),"4","4","hover")
+        wait_for(lambda:not self.state()["properties"]["_toolTipShown"],"tooltip leaves")
+        self.check("button:hover-tooltip",not self.state()["properties"]["_toolTipShown"])
         s=select("confirm-button",{"confirmTimeoutMs":1600})
         self.click(s["geometry"])
         self.check("confirm:first-not-executed",self.state()["properties"]["confirming"] and self.state()["events"]["confirmed"]==0)
@@ -606,6 +645,9 @@ class Replay:
         state=self.interact("edit",property="percent",value=73)
         self.check("radial:live-property-update",state["properties"]["valueText"]=="73%" and state["revision"]==s["revision"])
         snapshot("radial-live-edit")
+        self.check_component_logs()
+
+    def check_component_logs(self):
         log=(self.output/"quickshell.log").read_text(errors="replace")
         errors=[line for line in log.splitlines() if any(marker in line for marker in ("TypeError:", "ReferenceError:", "Binding loop detected", "Cannot assign to", "is not a type"))]
         self.report["qml_errors"]=errors
@@ -717,6 +759,8 @@ def main():
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--suite", choices=["controls", "policies", "files", "components"], default="controls")
     parser.add_argument("--seed", type=int, default=271828)
+    parser.add_argument("--story", help="Run one component story (components suite)")
+    parser.add_argument("--matrix", choices=["pairwise","exhaustive"],default="pairwise")
     parser.add_argument("--tolerance", type=float, default=0.001)
     args = parser.parse_args()
     require(0 <= args.tolerance <= 1, "Invalid tolerance")

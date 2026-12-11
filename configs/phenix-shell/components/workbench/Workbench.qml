@@ -35,6 +35,7 @@ PanelWindow {
                 return {ok:false,error:"Unregistered property: " + key};
         }
         if (sample) {
+            sample.visible = false;
             sample.destroy();
             sample = null;
         }
@@ -52,8 +53,7 @@ PanelWindow {
             error = component.errorString() || "Component creation failed";
             return {ok:false,error:error};
         }
-        sample.x = Qt.binding(function() { return Math.round((stage.width-sample.width)/2); });
-        sample.y = Qt.binding(function() { return Math.round((stage.height-sample.height)/2); });
+        sample.anchors.centerIn = stage;
         revision++;
         return {ok:true};
     }
@@ -132,7 +132,7 @@ PanelWindow {
                         anchors.fill:parent
                         anchors.margins:10
                         spacing:8
-                        ComboBox {
+                        WorkbenchComboBox {
                             id: picker
                             Layout.fillWidth:true
                             model:root.stories
@@ -157,7 +157,7 @@ PanelWindow {
                                         Layout.fillWidth:true
                                         spacing:2
                                         Text { text:modelData; color:Config.styling.text1; font.pixelSize:12 }
-                                        ComboBox {
+                                        WorkbenchComboBox {
                                             Layout.fillWidth:true
                                             model: root.story.axes[modelData].map(v=>JSON.stringify(v))
                                             currentIndex: root.story.axes[modelData].findIndex(v=>v===root.values[modelData])
@@ -169,6 +169,8 @@ PanelWindow {
                         }
                         Button {
                             Layout.fillWidth:true
+                            palette.button:Config.styling.bg3
+                            palette.buttonText:Config.styling.text0
                             text:"Reset"
                             onClicked: if(root.story) root.selectStory(root.story.id,{})
                         }

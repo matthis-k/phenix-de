@@ -3,6 +3,11 @@ from itertools import combinations, product
 import random
 
 
+def exhaustive(axes):
+    names = list(axes)
+    return [dict(zip(names,row)) for row in product(*(axes[name] for name in names))]
+
+
 def pairwise(axes, seed=0):
     names = list(axes)
     if not names:

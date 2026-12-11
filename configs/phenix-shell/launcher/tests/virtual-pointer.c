@@ -42,7 +42,8 @@ static void button(struct zwlr_virtual_pointer_v1 *p, uint32_t state) {
     zwlr_virtual_pointer_v1_frame(p);
 }
 int main(int argc, char **argv) {
-    if (argc != 5 && argc != 7) {
+    int hover_only = argc == 6 && !strcmp(argv[5], "hover");
+    if (argc != 5 && argc != 7 && !hover_only) {
         fprintf(stderr, "usage: pointer WIDTH HEIGHT X Y [END_X END_Y]\n");
         return 2;
     }
@@ -59,6 +60,12 @@ int main(int argc, char **argv) {
     motion(p, x, y, w, h);
     if (wl_display_roundtrip(d) < 0) return 1;
     pause_ms(80);
+    if (hover_only) {
+        zwlr_virtual_pointer_v1_destroy(p);
+        wl_display_roundtrip(d);
+        wl_display_disconnect(d);
+        return 0;
+    }
     button(p, WL_POINTER_BUTTON_STATE_PRESSED);
     if (wl_display_roundtrip(d) < 0) return 1;
     if (argc == 7) {

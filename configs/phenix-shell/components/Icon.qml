@@ -16,7 +16,19 @@ Item {
 
     readonly property bool hasImplicitSize: implicitSize >= 0
     readonly property bool hasIconName: iconName !== "" || fallbackIconName !== ""
-    readonly property var iconPath: hasIconName ? Quickshell.iconPath(iconName, fallbackIconName) : undefined
+    // Resolve each candidate with a checked lookup. Passing a fallback URL
+    // through the provider can return its magenta missing-texture image.
+    readonly property var iconPath: hasIconName ? checkedIconPath() : undefined
+
+    function checkedIconPath() {
+        var names = [iconName, fallbackIconName, "image-missing", "dialog-information"];
+        for (var i = 0; i < names.length; i++) {
+            if (!names[i]) continue;
+            var path = Quickshell.iconPath(names[i], true);
+            if (path) return path;
+        }
+        return Qt.resolvedUrl("icons/missing-icon.svg");
+    }
     readonly property var resolvedSource: root.source !== undefined ? root.source : root.iconPath
     readonly property bool hasResolvedSource: root.resolvedSource !== undefined
         && root.resolvedSource !== null
@@ -31,13 +43,13 @@ Item {
     IconImage {
         id: icon
         anchors.fill: parent
-        visible: root.hasResolvedSource
+        visible: root.hasResolvedSource && status !== Image.Error
         source: root.hasResolvedSource ? root.resolvedSource : ""
         scale: root.hasImplicitSize ? root.implicitSize / Math.max(parent.width, parent.height, 1) : 1.0
     }
 
     ColorOverlay {
-        visible: root.color !== undefined && root.color !== null
+        visible: icon.visible && root.color !== undefined && root.color !== null
         anchors.fill: icon
         color: root.color !== undefined && root.color !== null ? root.color : "transparent"
         source: icon

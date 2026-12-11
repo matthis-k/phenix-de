@@ -27,7 +27,7 @@ QtObject {
         root.configChanged();
     }
 
-    Connections {
+    property Connections collectorConnection: Connections {
         target: root.collector
         enabled: root.collector !== null
 
