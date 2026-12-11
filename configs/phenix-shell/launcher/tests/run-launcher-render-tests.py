@@ -137,6 +137,11 @@ class Replay:
 
     def start(self):
         require(os.geteuid() != 0, "Sway must run as an unprivileged user")
+        self.report["quickshell"] = {
+            "resolved": str(Path(shutil.which("quickshell")).resolve()),
+            "version": self.command("quickshell", "--version"),
+        }
+        require("0.3.2" in self.report["quickshell"]["version"], "Expected Quickshell 0.3.2")
         # A private bus and runtime directory prevent touching the user's desktop.
         bus_socket = Path(self.env["XDG_RUNTIME_DIR"]) / "bus"
         self.env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={bus_socket}"
@@ -776,6 +781,18 @@ class Replay:
         self.query("no matching fixture")
         self.capture("08-empty-results", "no matching fixture")
         self.report["fixture"] = self.ipc("fixtureState")
+        # Follow a real keyboard journey beyond the static capture matrix.
+        for query in ("volume", "power"):
+            self.key("-k", "Escape")
+            self.settle("")
+            self.check("explore:escape-clears-query:" + query, self.state()["visible"])
+            self.key("-k", "Escape")
+            wait_for(lambda: not self.state()["visible"], "Escape dismisses empty launcher")
+            self.check("explore:escape-dismisses:" + query, True)
+            self.interact("open")
+            self.query(query)
+            self.check("explore:typing-after-reopen:" + query, self.state()["query"] == query)
+        self.capture("09-reopened-power", "power")
 
     def close(self):
         for proc in reversed(self.processes):

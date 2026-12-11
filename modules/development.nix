@@ -1,7 +1,7 @@
 { inputs, ... }:
 {
   perSystem =
-    { pkgs, ... }:
+    { config, pkgs, ... }:
     let
       maintenanceLib = inputs.phenix-flake-ci.lib;
       repositoryRoot = ''
@@ -223,7 +223,7 @@
           pkgs.kdePackages.qtdeclarative
           pkgs.kdePackages.qtwayland
           pkgs.pkg-config
-          pkgs.quickshell
+          config.packages.quickshell
           pkgs.sway
           pkgs.wayland
           pkgs.wayland-scanner
@@ -243,7 +243,7 @@
           pkgs.kdePackages.qtdeclarative
           pkgs.lua
           pkgs.nix
-          pkgs.quickshell
+          config.packages.quickshell
           maintenancePackage.package
         ];
         shellHook = ''
