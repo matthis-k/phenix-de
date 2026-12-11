@@ -253,7 +253,10 @@ Singleton {
 
         if (hasReplaceQuery)
             row.recipes = { activate: [["edit-query", { mode: "replace", from: "metadata.replaceQuery" }]] };
-        else if (action) {
+        else if (row.switchActions) {
+            row.recipes = { activate: [["toggle-control"]] };
+            row.enter = { type: "activate", action: row.switchActions.toggle || null };
+        } else if (action) {
             var activationActionId = intentRow && intentRow.activationExplicit && intentRow.actionOwnerId
                 ? intentRow.actionOwnerId
                 : "default";

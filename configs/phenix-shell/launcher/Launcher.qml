@@ -10,7 +10,6 @@ import "backends" as Backends
 import "delegates" as Delegates
 import "visual" as Visual
 import "logic/DebugLogger.js" as DebugLogger
-import "logic/KeybindPresets.js" as KeybindPresets
 
 PanelWindow {
     id: root
@@ -262,33 +261,6 @@ PanelWindow {
         const normalized = root.normalizeInteractionKey(keyName);
         if (!normalized)
             return { close: false, success: false, reason: "empty_key" };
-
-        const target = controller.actions.selectedActionTarget();
-
-        if (qtKey !== undefined && qtKey !== null) {
-            const preset = KeybindPresets.altActionForKey(target, qtKey);
-
-            if (preset === "switch-on" || preset === "slider-inc") {
-                const result = controller.actions.adjustSelectedValue(1);
-                return result === undefined
-                    ? { close: false, success: true, mode: preset }
-                    : Object.assign({ mode: preset }, result);
-            }
-
-            if (preset === "switch-off" || preset === "slider-dec") {
-                const result = controller.actions.adjustSelectedValue(-1);
-                return result === undefined
-                    ? { close: false, success: true, mode: preset }
-                    : Object.assign({ mode: preset }, result);
-            }
-
-            if (preset === "switch-toggle") {
-                const result = controller.actions.toggleSelectedMute();
-                return result === undefined
-                    ? { close: false, success: true, mode: preset }
-                    : Object.assign({ mode: preset }, result);
-            }
-        }
 
         const recipeResult = controller.actions.runInteractionForKey(normalized);
         return recipeResult === undefined

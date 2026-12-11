@@ -52,14 +52,14 @@ QtObject {
 
         target.control = Object.assign({}, target.control, { value: Number(value) });
 
-        if (controller.isInTree() && controller.currentTreeKey && controller.selectedIndex >= 0) {
-            var treeRow = controller.findTreeRowData(controller.currentTreeKey);
-            if (treeRow && treeRow.control) {
-                treeRow.control = Object.assign({}, treeRow.control, { value: Number(value) });
-                if (typeof controller.treeSwitchRefreshRequested === "function")
-                    controller.treeSwitchRefreshRequested(controller.selectedIndex);
-            }
-        }
+        var key = controller.rowKey(target);
+        var row = key ? controller.findTreeRowData(key) : null;
+        if (row && row.control)
+            row.control = Object.assign({}, row.control, { value: Number(value) });
+        var parent = key ? controller.findParentResultByKey(key) : null;
+        var index = parent ? controller.results.indexOf(parent) : -1;
+        if (index >= 0)
+            controller.treeSwitchRefreshRequested(index);
 
         controller.resultsRefreshRequested();
         Qt.callLater(function() {

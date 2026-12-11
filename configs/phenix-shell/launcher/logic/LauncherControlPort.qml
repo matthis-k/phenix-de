@@ -19,8 +19,12 @@ QtObject {
         direction = direction < 0 ? -1 : 1;
 
         var step = Number(control.step || 1);
+        if (!isFinite(step) || step <= 0 || !isFinite(Number(delta)))
+            return adjustment(false, null);
         switch (control.target) {
         case "brightness": {
+            if (!brightness.available)
+                return adjustment(false, null);
             var value = alignedValue(brightness.percent, direction, step, control.from || 0, control.to || 100);
             brightness.setPercent(value);
             return adjustment(true, value);
@@ -35,9 +39,7 @@ QtObject {
             return adjustment(success, success ? volume : null);
         }
         case "power-profile": {
-            var currentProfile = Number(control.value);
-            if (!isFinite(currentProfile))
-                currentProfile = power.profileIndex(power.profile);
+            var currentProfile = power.profileIndex(power.profile);
             var profile = alignedValue(currentProfile, direction, step, control.from || 0, control.to || 2);
             power.setProfile(power.profileFromIndex(profile));
             return adjustment(true, profile);

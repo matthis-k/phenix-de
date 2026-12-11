@@ -41,12 +41,11 @@ QtObject {
         });
         if (actionId) {
             var activated = root.controller.activateResultAction(target, actionId);
-            if (activated && target.switchActions && root.controller.selectedIndex >= 0) {
-                row.switchState = target.switchState;
-                if (typeof root.controller.treeSwitchRefreshRequested === "function")
-                    root.controller.treeSwitchRefreshRequested(root.controller.selectedIndex);
-            }
             return activated;
+        }
+        if (target.switchActions && root.controller.actions) {
+            root.controller.actions.activateResultAction(target, "toggle");
+            return false; // Interactive activation never closes the launcher.
         }
         if (root.controller.actions && typeof root.controller.actions.activateWithConfirmation === "function") {
             return root.controller.actions.activateWithConfirmation(target, function() {
