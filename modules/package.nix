@@ -38,13 +38,15 @@
         }
       );
 
-      desktopLaunch = pkgs.runCommandCC "phenix-desktop-launch" {
+      desktopLaunch = pkgs.stdenv.mkDerivation {
+        name = "phenix-desktop-launch";
         nativeBuildInputs = [ pkgs.pkg-config ];
         buildInputs = [ pkgs.glib ];
-      } ''
-        mkdir -p "$out/bin"
-        cc -Wall -Wextra -Werror ${../tools/desktop-launch.c} -o "$out/bin/phenix-desktop-launch" $(pkg-config --cflags --libs gio-unix-2.0)
-      '';
+        buildCommand = ''
+          mkdir -p "$out/bin"
+          cc -Wall -Wextra -Werror ${../tools/desktop-launch.c} -o "$out/bin/phenix-desktop-launch" $(pkg-config --cflags --libs gio-unix-2.0)
+        '';
+      };
 
       shellRuntimeInputs =
         (with pkgs; [
