@@ -1,4 +1,5 @@
 //@ pragma UseQApplication
+//@ pragma ShellId phenix-component-workbench
 import QtQuick
 import Quickshell
 import Quickshell.Io

@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
-# Separate shell instance; never starts the production ShellState.
+# Run from the source directory so Quickshell can reload edited production
+# widgets. A separate entrypoint and shell ID keep production services off.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 shell="$(cd "$here/../.." && pwd)"
-scratch="$(mktemp -d)"
-trap 'rm -rf "$scratch"' EXIT
-cp -R "$shell/." "$scratch/"
-cp "$here/WorkbenchShell.qml.in" "$scratch/shell.qml"
-quickshell -p "$scratch"
+exec quickshell -p "$shell/workbench.qml"

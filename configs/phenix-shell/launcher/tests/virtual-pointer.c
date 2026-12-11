@@ -57,10 +57,19 @@ int main(int argc, char **argv) {
     wl_registry_add_listener(registry, &listener, NULL);
     if (wl_display_roundtrip(d) < 0 || !manager || !seat) return 1;
     struct zwlr_virtual_pointer_v1 *p = zwlr_virtual_pointer_manager_v1_create_virtual_pointer(manager, seat);
+    if (hover_only) {
+        motion(p, 4, 4, w, h);
+        if (wl_display_roundtrip(d) < 0) return 1;
+        pause_ms(100);
+    }
     motion(p, x, y, w, h);
     if (wl_display_roundtrip(d) < 0) return 1;
     pause_ms(80);
     if (hover_only) {
+        pause_ms(2600);
+        motion(p, 4, 4, w, h);
+        if (wl_display_roundtrip(d) < 0) return 1;
+        pause_ms(100);
         zwlr_virtual_pointer_v1_destroy(p);
         wl_display_roundtrip(d);
         wl_display_disconnect(d);

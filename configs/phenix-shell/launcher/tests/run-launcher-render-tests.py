@@ -77,7 +77,7 @@ class Replay:
         self.env.update(PHENIX_SHELL_FILE_ROOT=str(self.file_root), PHENIX_SHELL_FILE_TEST_DELAY_MS="1900")
         self.config = work / "quickshell"
         shutil.copytree(SHELL, self.config)
-        entry = SHELL / "components/workbench/WorkbenchShell.qml.in" if args.suite == "components" else HERE / "VisualReplayShell.qml.in"
+        entry = SHELL / "workbench.qml" if args.suite == "components" else HERE / "VisualReplayShell.qml.in"
         shutil.copyfile(entry, self.config / "shell.qml")
         self.report = {"resolution": [args.width, args.height], "suite": args.suite,
                        "seed": args.seed, "captures": [], "checks": [], "policy_trials": []}
@@ -558,9 +558,10 @@ class Replay:
             sid = story["id"]
             variants = exhaustive(story["axes"]) if self.args.matrix == "exhaustive" else pairwise(story["axes"],self.args.seed)
             snapshot(sid+"-default",select(sid))
+            variants += [preset["properties"] for preset in story.get("presets",[])]
             for i, props in enumerate(variants):
                 state = select(sid,props)
-                case = f"{sid}-pair-{i:02}"
+                case = f"{sid}-{self.args.matrix}-{i:02}"
                 # Assert the real component received each authored property.
                 self.check(case+":properties",all(state["properties"].get(key)==value for key,value in props.items()))
                 if not (sid=="badge" and props.get("text")==""):
@@ -586,65 +587,55 @@ class Replay:
                             self.check(case+":cancel",not self.state()["properties"]["confirming"])
                     elif interaction=="legend":
                         self.check(case+":legend",after["properties"]["effectiveChecked"]==(not before["properties"]["effectiveChecked"] if enabled else before["properties"]["effectiveChecked"]))
-        if self.args.story:
-            return self.check_component_logs()
-        s=select("small-button")
-        self.click(s["geometry"])
-        self.check("button:pointer-once",self.state()["events"]["clicked"]==1)
-        self.key("-k","space")
-        wait_for(lambda:self.state()["events"]["clicked"]==2,"keyboard button activation")
-        self.check("button:keyboard-once",self.state()["events"]["clicked"]==2)
-        s=select("small-button",{"enabled":False})
-        self.click(s["geometry"])
-        self.check("button:disabled-no-click",self.state()["events"]["clicked"]==0)
-        s=select("icon-button",{"toolTipText":"Search"})
-        g=s["geometry"]
-        self.command(str(self.pointer),str(self.args.width),str(self.args.height),str(round(g["x"]+g["width"]/2)),str(round(g["y"]+g["height"]/2)),"hover")
-        wait_for(lambda:self.state()["properties"]["_toolTipShown"],"native tooltip hover")
-        snapshot("icon-button-hover")
-        self.command(str(self.pointer),str(self.args.width),str(self.args.height),"4","4","hover")
-        wait_for(lambda:not self.state()["properties"]["_toolTipShown"],"tooltip leaves")
-        self.check("button:hover-tooltip",not self.state()["properties"]["_toolTipShown"])
-        s=select("confirm-button",{"confirmTimeoutMs":1600})
-        self.click(s["geometry"])
-        self.check("confirm:first-not-executed",self.state()["properties"]["confirming"] and self.state()["events"]["confirmed"]==0)
-        snapshot("confirm-armed")
-        self.key("-k","Escape")
-        self.check("confirm:escape-cancels",not self.state()["properties"]["confirming"] and self.state()["events"]["cancelled"]==1)
-        self.click(s["geometry"])
-        self.click(s["geometry"])
-        self.check("confirm:second-executes-once",self.state()["events"]["confirmed"]==1 and not self.state()["properties"]["confirming"])
-        s=select("confirm-button",{"confirmTimeoutMs":700})
-        self.click(s["geometry"])
-        wait_for(lambda:not self.state()["properties"]["confirming"],"confirmation expires")
-        self.check("confirm:timeout-no-execution",self.state()["events"]["confirmed"]==0)
-        s=select("switch")
-        self.click(s["geometry"])
-        wait_for(lambda:self.state()["properties"]["switchProgress"]>0.99,"switch animation settled")
-        self.check("switch:pointer-toggle",self.state()["properties"]["checked"] and self.state()["events"]["toggled"]==1)
-        snapshot("switch-on")
-        s=select("switch",{"enabled":False})
-        self.click(s["geometry"])
-        self.check("switch:disabled-unchanged",not self.state()["properties"]["checked"])
-        s=select("slider")
-        self.click(s["geometry"],0.5,0.85)
-        val=self.state()["properties"]["value"]
-        self.check("slider:drag",70<=val<=100)
-        self.key("-k","Left")
-        self.check("slider:keyboard-after-drag",self.state()["properties"]["value"]==val-5)
-        snapshot("slider-dragged")
-        s=select("slider",{"enabled":False})
-        self.click(s["geometry"],0.5,0.85)
-        self.check("slider:disabled-unchanged",self.state()["properties"]["value"]==50)
-        s=select("legend")
-        before=s["properties"]["effectiveChecked"]
-        self.click(s["geometry"])
-        self.check("legend:real-series-toggle",self.state()["properties"]["effectiveChecked"]!=before)
-        snapshot("legend-hidden")
-        s=select("radial")
-        state=self.interact("edit",property="percent",value=73)
-        self.check("radial:live-property-update",state["properties"]["valueText"]=="73%" and state["revision"]==s["revision"])
-        snapshot("radial-live-edit")
+        for story in catalog:
+            for scenario in story.get("scenarios",[]):
+                prefix = story["id"]+"-"+scenario["id"]
+                select(story["id"],scenario.get("properties"))
+                remembered = {}
+                def read(state,path):
+                    for key in path.split("."):
+                        state=state[key]
+                    return state
+                for index,step in enumerate(scenario["steps"]):
+                    op=step["op"]
+                    state=self.state()
+                    target=state["targets"][step["target"]] if "target" in step else state["geometry"]
+                    label=f"{prefix}:{index}:{op}"
+                    if op=="click":
+                        self.click(target,step.get("fraction",0.5))
+                    elif op=="drag":
+                        self.click(target,step["from"],step["to"])
+                    elif op=="key":
+                        self.key("-k",step["key"])
+                    elif op=="edit":
+                        self.interact("edit",property=step["property"],value=step["value"])
+                    elif op=="capture":
+                        snapshot(prefix+"-"+step["name"])
+                    elif op=="remember":
+                        remembered[step["name"]]=read(state,step["path"])
+                    elif op=="hover":
+                        g=target
+                        args=[str(self.pointer),str(self.args.width),str(self.args.height),
+                              str(round(g["x"]+g["width"]/2)),str(round(g["y"]+g["height"]/2)),"hover"]
+                        with sp.Popen(args,env=self.env) as pointer:
+                            try:
+                                wait_for(lambda:read(self.state(),step["path"]) is True,label,timeout=2.2)
+                                snapshot(prefix+"-"+step.get("capture","hover"))
+                            finally:
+                                pointer.wait(timeout=5)
+                        self.check(label+":native-motion",pointer.returncode==0)
+                    elif op=="expect":
+                        def matches():
+                            actual=read(self.state(),step["path"])
+                            return (("equals" not in step or actual==step["equals"])
+                                and ("minimum" not in step or actual>=step["minimum"])
+                                and ("maximum" not in step or actual<=step["maximum"])
+                                and ("fromRemembered" not in step or actual==remembered[step["fromRemembered"]]+step.get("delta",0))
+                                and ("differentFrom" not in step or actual!=remembered[step["differentFrom"]]))
+                        wait_for(matches,label,timeout=4)
+                        self.check(label,True)
+                    else:
+                        raise AssertionError("Unknown story operation "+op)
         self.check_component_logs()
 
     def check_component_logs(self):

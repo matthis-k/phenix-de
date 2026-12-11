@@ -63,6 +63,7 @@ PanelWindow {
             return {ok:false,error:"Unregistered property"};
         try {
             sample[key] = value;
+            error = "";
             var updated = Object.assign({}, values);
             updated[key] = value;
             values = updated;
@@ -90,7 +91,17 @@ PanelWindow {
             });
         }
         var stagePoint = stage.mapToItem(surface,0,0);
+        var targets = {};
+        if (sample && sample.workbenchTargets) {
+            Object.keys(sample.workbenchTargets).forEach(function(key) {
+                var item = sample.workbenchTargets[key];
+                if (!item) return;
+                var p = item.mapToItem(surface,0,0);
+                targets[key] = {x:p.x,y:p.y,width:item.width,height:item.height,visible:item.visible};
+            });
+        }
         return {testMode:true,ready:!!sample && !error,story:story ? story.id : "",error:error,
+            targets:targets, observations:sample && sample.workbenchObservations || {},
             revision:revision,requested:values,properties:props,events:events,
             geometry:sample ? {x:point.x,y:point.y,width:sample.width,height:sample.height,visible:sample.visible} : null,
             stage:{x:stagePoint.x,y:stagePoint.y,width:stage.width,height:stage.height}};
@@ -167,6 +178,21 @@ PanelWindow {
                                 }
                             }
                         }
+                        TextField {
+                            id:customValue
+                            Layout.fillWidth:true
+                            placeholderText:"property = JSON value"
+                            palette.base:Config.styling.bg2
+                            palette.text:Config.styling.text0
+                            onAccepted:{
+                                const sep=text.indexOf("=");
+                                if(sep<1) return;
+                                try {
+                                    var result=root.editProperty(text.slice(0,sep).trim(),JSON.parse(text.slice(sep+1)));
+                                    if(result.ok) text="";
+                                } catch(e) { root.error=String(e); }
+                            }
+                        }
                         Button {
                             Layout.fillWidth:true
                             palette.button:Config.styling.bg3
@@ -203,7 +229,7 @@ PanelWindow {
                     }
                     Rectangle {
                         Layout.fillWidth:true
-                        Layout.preferredHeight:54
+                        Layout.preferredHeight:72
                         color:Config.styling.bg1
                         radius:Config.styling.radius
                         Text {
@@ -211,6 +237,10 @@ PanelWindow {
                             text: "Clicks " + root.events.clicked + "   Confirmed " + root.events.confirmed
                                 + "   Cancelled " + root.events.cancelled + "   Toggles " + root.events.toggled
                                 + "   Moves " + root.events.moved
+                                + (root.sample && root.story ? "\n" + (root.story.observe || []).map(function(key) {
+                                    var value = root.sample[key];
+                                    return key + ": " + (typeof value === "number" ? Math.round(value*100)/100 : String(value));
+                                }).join("   ·   ") : "")
                             color:Config.styling.text1
                             font.pixelSize:12; wrapMode:Text.Wrap
                         }

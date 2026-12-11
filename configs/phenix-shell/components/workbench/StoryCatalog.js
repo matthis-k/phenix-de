@@ -1,10 +1,11 @@
 .pragma library
+.import "ComponentScenarios.js" as Scenarios
 
 // Each story points to the production component (or a small fixture wrapper).
 // Axes describe supported property combinations, not separate mock widgets.
 // New components need only add a story with defaults, axes and observations.
 function stories() {
-    return [
+    var items = [
         {id:"icon-button",title:"DashboardIconButton",source:"../DashboardIconButton.qml",
             defaults:{width:40,height:40,iconName:"system-search",fallbackIconName:"system-search",
                 toolTipText:"Search",accessibleName:"Search",active:false,enabled:true,highlightSide:0},
@@ -43,6 +44,9 @@ function stories() {
             axes:{seriesName:["CPU","RAM"],initiallyVisible:[true,false],enabled:[true,false],width:[118,180]},
             observe:["enabled","effectiveChecked","seriesName","visibilityRevision"],interaction:"legend"}
     ];
+    return items.map(function(item) {
+        return Object.assign({}, item, {scenarios:Scenarios.scenarios(item.id)});
+    });
 }
 
 function find(id) {

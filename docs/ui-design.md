@@ -154,3 +154,13 @@ Property combinations also exercise their declared native interaction type.
 Each capture includes the full workbench screenshot, cropped real widget, and
 JSON state. Missing-icon placeholder pixels fail the suite. A tooltip hover
 and exit test exercises the real pointer without invoking internal callbacks.
+
+The interactive command now opens the real `workbench.qml` source entrypoint,
+so edits to production widgets can be hot-reloaded without rebuilding the shell.
+The CI harness copies that same entrypoint into its isolated config. To run one
+widget use `--suite components --story <id>`; its property matrix **and** named
+interaction scenarios run, with no other component stories. `ComponentScenarios.js`
+describes native click, drag, key, hover, property edits, assertions, and captures
+as data. Custom composite stories may expose named QML items via
+`workbenchTargets` and scalar/object state through `workbenchObservations`, so
+scenarios can test individual child targets instead of rewriting the harness.
