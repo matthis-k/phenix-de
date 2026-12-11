@@ -250,7 +250,7 @@ Singleton {
         markNodeAndAncestors(marked, node);
         var exploration = node && node.behavior && node.behavior.exploration || {};
         if (exploration.descend === false) {
-            if (query && query.lastTokenEmpty)
+            if (ScopeContinuation.requested(query))
                 markPreviewChildren(marked, node, explorationPreviewLimit(node));
             return;
         }

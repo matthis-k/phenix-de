@@ -132,6 +132,7 @@ Item {
     P.ScoreBeatsParentPolicy {}
     P.ExpandOnTrailingSpace {}
     P.TokenFlowPolicies {}
+    P.ContinuationPolicies {}
     P.TakeoverPolicies {}
     P.ExpandRetainPolicies {}
     P.RiskGatePolicy {}

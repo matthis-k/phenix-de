@@ -18,7 +18,7 @@ Singleton {
             return null;
 
         var query = ctx && ctx.query;
-        if (!query || query.isEmpty || query.lastTokenEmpty)
+        if (!query || query.isEmpty || ScopeContinuation.forEvaluation(ev, ctx).mode === "explore")
             return null;
 
         var config = configFor(node);

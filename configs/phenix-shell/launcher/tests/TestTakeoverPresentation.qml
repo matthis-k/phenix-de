@@ -1,5 +1,6 @@
 import QtQml
 import "../logic/" as Logic
+import "../logic/ScopePolicy.js" as ScopePolicy
 
 QtObject {
     function runAll() {
@@ -47,6 +48,17 @@ QtObject {
             {source:"desktop", icon:"window-new"}, app) === "window-new");
         check("control-icon-retained", Logic.PresentationContext.nestedIcon(
             {source:"desktop", icon:"web-browser", control:{kind:"slider"}}, app) === "web-browser");
+        var textQuery = Logic.Tokenize.tokenize("aurora browser ");
+        var intent = ScopePolicy.boundaryIntent(textQuery);
+        check("lossless-tokenization", textQuery.parts.map(function(p) { return p.raw; }).join("") === textQuery.raw);
+        check("separator-is-not-match-token", textQuery.tokens.length === 2 && textQuery.parts.length === 4);
+        check("boundary-scope-explores", ScopePolicy.resolve("app", {consumed:[{}], passed:[]}, intent, false).mode === "explore");
+        check("residual-overrides-boundary", ScopePolicy.resolve("app", {consumed:[{}], passed:[{raw:"new"}]}, intent, false).mode === "refine");
+        check("unowned-scope-not-expanded", ScopePolicy.resolve("app", {consumed:[], passed:[]}, intent, false).mode === "match");
+        check("no-boundary-retains-subject", ScopePolicy.resolve("app", {consumed:[{}], passed:[]},
+            ScopePolicy.boundaryIntent(Logic.Tokenize.tokenize("aurora browser")), false).mode === "match");
+        check("path-boundary", ScopePolicy.boundaryIntent(Logic.Tokenize.tokenize("~/Documents/"), {grammar:"path"}).continuation === "requested");
+        check("explicit-anchor-explores", ScopePolicy.resolve("home", {passed:[]}, null, true).mode === "explore");
         return { passed: results.every(function(r) { return r.passed; }), results: results };
     }
 }

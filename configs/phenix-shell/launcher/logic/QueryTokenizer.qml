@@ -1,5 +1,6 @@
 import QtQml
 import qs.services
+import "ScopePolicy.js" as ScopePolicy
 
 QtObject {
     id: root
@@ -12,7 +13,7 @@ QtObject {
     function tokenize(rawQuery) {
         tracer.trace("tokenize", function() { return { rawLen: String(rawQuery || "").length }; });
         var raw = typeof rawQuery === "string" ? rawQuery : (rawQuery === undefined || rawQuery === null ? "" : String(rawQuery));
-        if (!raw) return { raw: "", normalized: "", tokens: [], isEmpty: true, lastTokenEmpty: false };
+        if (!raw) return { raw: "", normalized: "", tokens: [], parts: [], isEmpty: true };
         var tokens = [];
         var re = /[^\s:/\\|,;]+/g;
         var match;
@@ -27,7 +28,7 @@ QtObject {
             normalized: root.textUtils.normalizeText(raw),
             tokens: tokens,
             isEmpty: tokens.length === 0,
-            lastTokenEmpty: raw.charCodeAt(raw.length - 1) === 32 && tokens.length > 0
+            parts: ScopePolicy.lex(raw)
         };
     }
 }

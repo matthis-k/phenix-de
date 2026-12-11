@@ -154,6 +154,7 @@ Singleton {
         var childQuery = query;
         var childCtx = ctx;
         var tokenFlow = null;
+        var scopeContinuation = null;
         if (node.kind !== "root" && node.kind !== "backend") {
             tokenFlowResult = TokenFlow.evaluate(node, query, ctx);
             tokenFlow = tokenFlowResult && tokenFlowResult.value;
@@ -161,16 +162,11 @@ Singleton {
             if (tokenFlow && tokenFlow.passed) {
                 childQuery = TokenFlow.buildChildQuery(node, tokenFlow, query);
                 childCtx = Object.assign({}, ctx, { query: childQuery, childQuery: childQuery, tokenFlow: tokenFlow });
-                var parentConsumed = tokenFlow.consumed
-                    && tokenFlow.consumed.length > 0;
-                var residualCount = tokenFlow.passed
-                    ? tokenFlow.passed.length
-                    : 0;
-                var explicitTrailingBrowse = parentConsumed
-                    && query.lastTokenEmpty
-                    && residualCount === 0;
-                var explicitResidualChildSearch = parentConsumed
-                    && residualCount > 0;
+                scopeContinuation = ScopeContinuation.resolve(node, query, tokenFlow, ctx, false);
+                DecisionTrace.final({node:node}, ctx, "continuation", scopeContinuation,
+                    [{code:"scope_continuation", text:scopeContinuation.reason}]);
+                var explicitTrailingBrowse = scopeContinuation.mode === "explore";
+                var explicitResidualChildSearch = scopeContinuation.mode === "refine";
                 if (directCandidate && explicitTrailingBrowse) {
                     childCtx = Object.assign({}, childCtx, {
                         candidateIds: null,
@@ -410,6 +406,7 @@ Singleton {
             visibleReason: ownVisible ? own.reason : (usageOrRecencyOnly ? "usage/recency only, no base evidence" : own.reason),
             children: profile.keepAllChildren ? retained : retained.sort(compareEvaluated),
             tokenFlow: tokenFlow,
+            scopeContinuation: scopeContinuation,
             // Evidence token indexes are local to this evaluation, not the
             // original query after one or more ancestors consumed tokens.
             queryTokens: (query.tokens || []).slice()

@@ -5,6 +5,8 @@ var KINDS = [
     "boost",
     "childVisible",
     "tokenFlow",
+    "queryIntent",
+    "continuation",
     "takeoverRequest",
     "takeoverAccept",
     "expand",

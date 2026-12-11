@@ -223,37 +223,15 @@ Singleton {
         return reduced && reduced.decision;
     }
 
-    function directExpandDecision(ev, ctx) {
-        if (!ev || !ev.children || ev.children.length === 0) return null;
-        var tf = ev.tokenFlow;
-        var hasResidual = tf && tf.passed && tf.passed.length > 0;
-        var hasOwnMatch = ev.ownVisible || (ev.ownScore || 0) > 0;
-        var trailing = ctx && ctx.query && ctx.query.lastTokenEmpty;
-        if (!hasOwnMatch || !(trailing || hasResidual)) return null;
-
-        var includeAll = trailing && !hasResidual;
-        var minScore = trailing ? 0 : (hasResidual ? 0.02 : 0.25);
-
-        return {
-            decision: {
-                expand: true,
-                includeAllChildren: includeAll,
-                minScore: minScore,
-                promoteSingleResidual: hasResidual,
-                childFilter: hasResidual ? "residual-label-contains" : null
-            },
-            priority: 100,
-            policy: "implicit-direct-expand",
-            kind: "expand",
-            reasons: [{ code: "direct_expand", text: "Direct expand: " + (trailing ? "trailing space" : "residual tokens") }]
-        };
-    }
-
     function _decidePlacement(ev, ctx) {
         var placementTracer = tracer;
         placementTracer.trace("decidePlacement", function() { return { nodeId: ev.node.id, label: ev.node.label }; });
         var profile = (ev.node.evaluationProfile && ev.node.evaluationProfile.profile) || {};
-        var expandNames = profile.expand || [];
+        var scope = ScopeContinuation.forEvaluation(ev, ctx);
+        var expandNames = (profile.expand || []).slice();
+        // Generic semantic expansion is an ordinary registered policy.
+        if (scope.mode !== "match" && expandNames.indexOf("expand-scoped-continuation") < 0)
+            expandNames.unshift("expand-scoped-continuation");
         var retainNames = profile.retainParent || [];
 
         var intentProjection = IntentProjection.evaluate(ev, ctx);
@@ -324,8 +302,7 @@ Singleton {
                     return winningIds.indexOf(child.node.id) >= 0;
                 });
             var mandatoryRetention = retainReduced && retainReduced.selectedPolicy === "retain-always";
-            var explicitBrowse = ctx.query && ctx.query.lastTokenEmpty && ev.tokenFlow
-                && ev.tokenFlow.passed.length === 0 && ev.tokenFlow.consumed.length > 0;
+            var explicitBrowse = scope.mode === "explore";
             if (explicitBrowse) {
                 // A browse request is not a request to choose a default child.
                 takeoverChildren = [];
@@ -376,25 +353,10 @@ Singleton {
             }
         }
 
-        var expandVotes = [];
-        var directVote = directExpandDecision(ev, ctx);
-        if (directVote) {
-            DecisionTrace.initPolicyTrace(ev, ctx);
-            DecisionTrace.policyVote(ev, ctx, "expand", directVote, "candidate");
-            expandVotes.push(directVote);
-        }
-
-        if (expandNames.length > 0) {
-            var policyReduced = runDecisionPolicies(ev, ctx, "expand", expandNames, { mode: "highest-priority", tieBreak: "first" });
-            if (policyReduced && policyReduced.decision && policyReduced.decision.expand)
-                expandVotes.push(policyReduced);
-        }
-
-        var expandReduced = expandVotes.length > 0
-            ? DecisionDecider.reduce("expand", expandVotes, { mode: "highest-priority", tieBreak: "first" })
-            : null;
+        var expandReduced = runDecisionPolicies(ev, ctx, "expand", expandNames,
+            { mode: "highest-priority", tieBreak: "first" });
         var expandResult = expandReduced && expandReduced.decision;
-        var isDirectExpand = directVote !== null && expandReduced && expandReduced.selectedPolicy === "implicit-direct-expand";
+        var isDirectExpand = expandReduced && expandReduced.selectedPolicy === "expand-scoped-continuation";
 
         if (expandResult && expandResult.expand && ev.children && ev.children.length > 0) {
             var expandKids = eligibleChildren(ev.children, {
@@ -402,30 +364,16 @@ Singleton {
                 minScore: expandResult.minScore === undefined ? (expandResult.includeAllChildren ? 0 : 0.25) : expandResult.minScore
             });
 
-            if (isDirectExpand && expandResult.childFilter === "residual-label-contains") {
-                var tf = ev.tokenFlow;
-                var hasResidual = tf && tf.passed && tf.passed.length > 0;
-                if (hasResidual && !expandResult.includeAllChildren) {
-                    var passedTokenTexts = [];
-                    for (var pt = 0; pt < tf.passed.length; pt += 1) {
-                        var ptok = typeof tf.passed[pt] === "string" ? tf.passed[pt] : (tf.passed[pt].raw || tf.passed[pt].normalized || "");
-                        if (ptok) passedTokenTexts.push(ptok.toLowerCase());
-                    }
-                    if (passedTokenTexts.length > 0) {
-                        expandKids = expandKids.filter(function(c) {
-                            var label = c.node && c.node.label || "";
-                            if (!label) return false;
-                            var labelLow = label.toLowerCase();
-                            for (var pti = 0; pti < passedTokenTexts.length; pti += 1) {
-                                if (labelLow.indexOf(passedTokenTexts[pti]) >= 0) return true;
-                            }
-                            return false;
-                        });
-                    }
+            if (isDirectExpand && expandResult.childFilter === "residual-evidence") {
+                var residual = scope.residualTokens;
+                // Do not reinterpret labels or fall back to all descendants
+                // when refinement has no supporting evidence.
+                function coversResidual(child) {
+                    var covered = TakeoverEngine.coveredTokens(child, residual);
+                    if (covered.some(function(token) { return residual.indexOf(token) >= 0; })) return true;
+                    return (child.children || []).some(coversResidual);
                 }
-                if (expandKids.length === 0 && hasResidual && !expandResult.includeAllChildren) {
-                    expandKids = eligibleChildren(ev.children, { minScore: 0 });
-                }
+                expandKids = expandKids.filter(coversResidual);
             }
 
             if (!isDirectExpand && expandResult.maxChildren !== undefined) {
@@ -438,7 +386,7 @@ Singleton {
                     expandShowParent = false;
 
                 if (isDirectExpand && expandResult.promoteSingleResidual) {
-                    var hasResidual = ev.tokenFlow && ev.tokenFlow.passed && ev.tokenFlow.passed.length > 0;
+                    var hasResidual = scope.mode === "refine";
                     if (hasResidual && expandKids.length === 1) {
                         DecisionTrace.final(ev, ctx, "expand", { promote: true, child: 1, minScore: expandResult.minScore }, [{ code: "expand_promote", text: "Single residual match promotes child" }]);
                         return _d({

@@ -156,7 +156,7 @@ Singleton {
             directive = route
                 ? buildDirectiveFromRoute(rawQuery, route, backends)
                 : Tokenize.parseDirective(rawQuery, backends);
-            query = Tokenize.tokenize(directive.searchRaw);
+            query = ScopeContinuation.interpret(Tokenize.tokenize(directive.searchRaw), ctx);
             ctx.query = query;
             ctx.directive = directive;
             ctx.route = route;
@@ -177,6 +177,7 @@ Singleton {
                     directive: { active: directive.active, prefix: directive.prefix || "", label: directive.label || "", backendIds: directive.backendIds || [] },
                     tokens: query.tokens.map(function(t) { return { raw: t.raw, normalized: t.normalized }; }),
                     searchRaw: directive.searchRaw,
+                    queryIntent: query.intent,
                     activeBackendIds: active.map(function(b) { return b.backendId || b.name || ""; }),
                     routeEndpoints: route && route.endpoints ? route.endpoints.map(function(ep) { return { prefix: ep.prefix || "", nodeId: ep.node && ep.node.id ? ep.node.id : "" }; }) : []
                 });
