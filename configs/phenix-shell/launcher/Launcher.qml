@@ -487,6 +487,9 @@ PanelWindow {
                 breadcrumbText: row.breadcrumbText || null,
                 defaultAction: row.defaultAction ? (typeof row.defaultAction === "string" ? row.defaultAction : (row.defaultAction.id || null)) : null,
                 nodeId: row.nodeId || "",
+                score: row.score === undefined ? null : row.score,
+                ownScore: row.ownScore === undefined ? null : row.ownScore,
+                owner: row.semantics && row.semantics.action || null,
                 projection: row.projection || null,
                 actionPayload: row.actions ? (row.actions.find(a => a.default) || {}).payload || null : null
             };
@@ -512,6 +515,9 @@ PanelWindow {
                 breadcrumbText: r.breadcrumbText || null,
                 defaultAction: r.defaultAction ? (typeof r.defaultAction === "string" ? r.defaultAction : (r.defaultAction.id || null)) : null,
                 nodeId: r.nodeId || "",
+                score: r.score === undefined ? null : r.score,
+                ownScore: r.ownScore === undefined ? null : r.ownScore,
+                owner: r.semantics && r.semantics.action || null,
                 projection: r.projection || null,
                 actionPayload: r.actions ? (r.actions.find(a => a.default) || {}).payload || null : null
             };

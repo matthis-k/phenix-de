@@ -81,7 +81,9 @@ ModelTreeBackendBase {
             subtitle: qsTr("%1 apps").arg(children.length),
             icon: "application-x-executable",
             result: false,
-            behavior: { visualRoot: true },
+            // The namespace lists independent apps, not competing actions
+            // belonging to one app. Search across it without a takeover.
+            behavior: { visualRoot: true, collectionRoot: true },
             evaluationProfile: visualRootProfile(),
             children: children
         }];

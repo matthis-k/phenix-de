@@ -46,3 +46,9 @@ network, file and service-state fixtures.
 - The visible breadcrumb is separate from semantic ancestry. Do not repeat backend roots, already-visible parent labels or generic action hints in ordinary desktop results.
 
 The initial ambiguity tolerance (0.05 claim strength, 0.06 own score) is a provisional implementation choice, exposed to the takeover policy through its arguments where applicable. Review distributions from seeded runs before tuning.
+
+Collection roots are distinct from an actionable owner with secondary actions.
+For example the Applications namespace contains independently ranked apps. Unless
+the namespace itself is the requested subject, it is transparent: its children
+enter global ranking without competing for a single takeover slot. Mark this
+explicitly with `behavior.collectionRoot`; do not infer it from child count.

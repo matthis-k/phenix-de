@@ -393,7 +393,14 @@ class Replay:
         # Save useful evidence before gating aggregate quality, even when a
         # ranking policy regresses.
         self.capture("policy-01-ambiguous", self.policy_search("window")["query"])
-        self.capture("policy-02-app-family", self.policy_search("aurora")["query"])
+        family = self.policy_search("aurora")
+        self.capture("policy-02-app-family", family["query"])
+        self.check("policy:independent-application-variants", len({
+            row["actionPayload"]["entryId"] for row in family["rows"]
+            if row.get("actionPayload") and row["actionPayload"].get("entryId", "").startswith("aurora-browser")
+        }) == 6)
+        self.check("policy:collection-is-not-an-action-group",
+                   not any(row["title"] == "Applications" for row in family["rows"]))
         self.capture("policy-03-secondary", self.policy_search("aurora private")["query"])
         ambiguous = self.policy_search("Aurora Browser New")
         self.capture("policy-03c-ambiguous-children", ambiguous["query"])
@@ -411,13 +418,24 @@ class Replay:
         self.check("policy:child-only-owner-context", all(
             row.get("breadcrumbText") and "Aurora Browser" in row["breadcrumbText"]
             for row in child["rows"] if row["title"] == "Private Window"))
-        self.capture("policy-03d-full-owner-and-action", self.policy_search("Aurora Browser Private Window")["query"])
-        self.capture("policy-03e-unmatched-residual", self.policy_search("Aurora Browser zzzzz")["query"])
+        exact_action = self.policy_search("Aurora Browser Private Window")
+        self.capture("policy-03d-full-owner-and-action", exact_action["query"])
+        self.check("policy:complete-owner-action", any(
+            row["title"] == "Private Window" and (row.get("actionPayload") or {}).get("entryId") == "aurora-browser.desktop"
+            and (row.get("actionPayload") or {}).get("actionId") == "private-window"
+            for row in exact_action["rows"]))
+        unmatched = self.policy_search("Aurora Browser zzzzz")
+        self.capture("policy-03e-unmatched-residual", unmatched["query"])
+        self.check("policy:unmatched-residual-no-implicit-owner-action",
+                   not any((row.get("actionPayload") or {}).get("entryId") == "aurora-browser.desktop"
+                           for row in unmatched["rows"]))
         expanded = self.policy_search("Aurora Browser ")
         self.check("policy:trailing-space-expands",
                    any(r["title"] == "Private Window" for r in expanded["rows"]))
         self.capture("policy-03b-trailing-space", expanded["query"])
-        self.capture("policy-04-large-results", self.policy_search("system")["query"])
+        dense = self.policy_search("system")
+        self.capture("policy-04-large-results", dense["query"])
+        self.check("policy:dense-collection-preserves-independent-results", dense["resultsCount"] >= 8)
         final = self.policy_search("zzzz-nonexistent-9834")
         self.check("policy:unrelated-no-results", final["resultsCount"] == 0)
         self.capture("policy-05-no-match", final["query"])

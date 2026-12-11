@@ -79,6 +79,17 @@ Singleton {
                 for (var bi = 0; bi < ev.children.length; bi += 1) collect(ev.children[bi], depth, forceInclude);
                 return;
             }
+            if (ev.node.behavior && ev.node.behavior.collectionRoot
+                    && (!ev.ownVisible || ctx.query.isEmpty)) {
+                var entries = eligibleChildren(ev.children, { minScore: 0.02 });
+                DecisionTrace.placement(ev, ctx, { placement: "collection",
+                    mode: "transparent-collection", showParent: false, children: entries });
+                DecisionTrace.final(ev, ctx, "takeover", { accepted: false, collection: true },
+                    [{ code: "independent_collection", text: "Independent results compete globally, not for ownership of this namespace" }]);
+                for (var ei = 0; ei < entries.length; ei++)
+                    collect(entries[ei], depth, false);
+                return;
+            }
             if (!ev.visible && isDiscoverable(ev.node)) {
                 makeShaped(ev, depth, 0, [], true, {}, "standalone", { placement: "standalone", mode: "normal", showParent: true });
                 return;
