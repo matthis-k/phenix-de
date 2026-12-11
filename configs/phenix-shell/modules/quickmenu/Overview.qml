@@ -14,6 +14,7 @@ DashboardPage {
 
     property var screenState: null
     readonly property var players: Mpris.players.values
+    readonly property int mediaPlayerCount: players.length
     readonly property var activePlayer: players.find(player => player.isPlaying) || players[0] || null
 
     function navigate(tab) {

@@ -14,7 +14,9 @@ export XDG_CURRENT_DESKTOP=sway PHENIX_SHELL_TEST_MODE=1
 unset WAYLAND_DISPLAY DISPLAY SWAYSOCK
 sway_pid=
 shell_pid=
+fixture_pid=
 cleanup() {
+    [[ -z "$fixture_pid" ]] || kill "$fixture_pid" 2>/dev/null || true
     [[ -z "$shell_pid" ]] || kill "$shell_pid" 2>/dev/null || true
     [[ -z "$sway_pid" ]] || kill "$sway_pid" 2>/dev/null || true
     rm -rf "$XDG_RUNTIME_DIR"
@@ -51,7 +53,25 @@ for attempt in $(seq 1 80); do
     fi
     sleep 0.25
 done
-if ! bash configs/phenix-shell/tests/check-overview-1080.sh; then
-    cat "$XDG_RUNTIME_DIR/sway.log" "$XDG_RUNTIME_DIR/phenix.log"
-    exit 1
-fi
+check_layout() {
+    if ! bash configs/phenix-shell/tests/check-overview-1080.sh; then
+        cat "$XDG_RUNTIME_DIR/sway.log" "$XDG_RUNTIME_DIR/phenix.log"
+        exit 1
+    fi
+}
+
+check_layout
+python3 configs/phenix-shell/tests/mpris-fixture.py >"$XDG_RUNTIME_DIR/mpris.log" 2>&1 &
+fixture_pid=$!
+for attempt in $(seq 1 40); do
+    if grep -qx ready "$XDG_RUNTIME_DIR/mpris.log"; then
+        break
+    fi
+    if ! kill -0 "$fixture_pid" 2>/dev/null; then
+        cat "$XDG_RUNTIME_DIR/mpris.log"
+        exit 1
+    fi
+    sleep 0.25
+done
+export PHENIX_EXPECTED_PLAYERS=2
+check_layout

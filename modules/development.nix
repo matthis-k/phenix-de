@@ -162,6 +162,7 @@
                   pkgs.nix
                   pkgs.sway
                   pkgs.dbus
+                  (pkgs.python3.withPackages (ps: [ ps.dbus-next ]))
                   pkgs.jq
                   pkgs.grim
                   pkgs.coreutils

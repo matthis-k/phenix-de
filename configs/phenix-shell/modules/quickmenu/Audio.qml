@@ -13,6 +13,7 @@ DashboardPage {
     scrollable: true
 
     property string expandedStreamKey: ""
+    readonly property int mediaPlayerCount: Mpris.players.values.length
 
     readonly property int contentWidth: width > 0 ? width : 360
     readonly property int itemSpacing: Config.spacing.xs

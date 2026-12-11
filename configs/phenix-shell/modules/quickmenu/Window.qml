@@ -159,7 +159,9 @@ PanelWindow {
                 loaded: !!page,
                 width: page?.width || 0,
                 height: page?.height || 0,
-                contentHeight: page?.implicitHeight || 0
+                contentHeight: page?.implicitHeight || 0,
+                mediaPlayerCount: page?.mediaPlayerCount || 0,
+                activeMediaTitle: page?.activePlayer?.trackTitle || ""
             });
         }
         return { width: panelCard.width, height: panelCard.height, pages: pages };
