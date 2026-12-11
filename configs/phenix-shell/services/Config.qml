@@ -217,6 +217,7 @@ Singleton {
         property int peekCloseDelay: 250
         property double hoverBgOpacity: 0.2
         property bool devMode: false
+        property string launcherLayout: "top"
 
         property bool profilerInstalled: false
         property string profilerMode: "off"

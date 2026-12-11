@@ -261,7 +261,10 @@ Item {
 
                                         anchors.fill: parent
                                         anchors.margins: Config.spacing.xxs
-                                        source: notificationCard.imageSource
+                                        // Collapsed notifications do not decode images.
+                                        source: notificationCard.expanded ? notificationCard.imageSource : ""
+                                        sourceSize: Qt.size(Math.max(1, Math.ceil(root.width * Screen.devicePixelRatio)),
+                                            Math.ceil((root.compact ? 104 : 156) * Screen.devicePixelRatio))
                                         asynchronous: true
                                         cache: true
                                         fillMode: Image.PreserveAspectFit

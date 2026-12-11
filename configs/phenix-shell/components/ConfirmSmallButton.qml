@@ -16,23 +16,9 @@ ConfirmActionButton {
     accentColor: root.confirming ? Config.styling.critical : Config.styling.warning
     accessibleName: root.confirming ? root.confirmText : root.text
 
-    contentItem: Item {
-        implicitWidth: label.implicitWidth + Config.spacing.xs * 2
-        implicitHeight: root.implicitHeight
-
-        Text {
-            id: label
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: Config.spacing.xs
-            anchors.rightMargin: Config.spacing.xs
-            anchors.verticalCenter: parent.verticalCenter
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-            text: root.confirming ? root.confirmText : root.text
-            color: root.confirming ? Config.styling.critical : Config.styling.text0
-            font.pixelSize: 13
-            font.bold: true
-        }
+    contentItem: ButtonLabel {
+        id: label
+        text: root.confirming ? root.confirmText : root.text
+        color: root.confirming ? Config.styling.critical : Config.styling.text0
     }
 }
