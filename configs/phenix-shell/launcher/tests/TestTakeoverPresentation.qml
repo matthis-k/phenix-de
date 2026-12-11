@@ -4,6 +4,7 @@ import "../logic/ScopePolicy.js" as ScopePolicy
 import "../logic/DiscoveryLifecycle.js" as Discovery
 import "../logic/NestedPresentation.js" as Nested
 import "../delegates/RowText.js" as RowText
+import "../delegates/RowProjection.js" as RowProjection
 import "../../animations" as Animations
 
 QtObject {
@@ -104,6 +105,28 @@ QtObject {
         check("explicit-nested-browse-is-literal", explored.length===1 && explored[0].children.length===2);
         check("highlight-escaping-and-overlap", RowText.highlighted("<abc&",[{start:0,end:2},{start:1,end:3}],"blue")
             === '<font color="blue">&lt;ab</font>c&amp;');
+        const actions = [{id:"open",label:"Open"},{id:"toggle",label:"Toggle",default:true}];
+        const controlRow = {id:"child",title:"Child",subtitle:"Parent",switchState:false,
+            actions:actions,control:{kind:"slider",value:12,to:100},
+            children:[{nodeId:"leaf",title:"Leaf",lazy:true}]};
+        const icon = (child,parent) => child.icon || "";
+        const projected = RowProjection.buildTreeRows([controlRow],{title:"Parent"},icon);
+        check("projection-prefers-default-action", RowProjection.defaultAction(controlRow) === actions[1]
+            && projected[0].defaultActionLabel === "Toggle");
+        check("projection-hides-action-hint",
+            RowProjection.defaultActionLabel({actions:actions,display:{showActionHint:false}}) === "");
+        check("projection-preserves-switch-and-nested-identity",
+            projected[0].hasSwitchActions && projected[0].subtitle === ""
+            && projected[0].rows[0].key === "leaf" && projected[0].rows[0].rows.length === 0);
+        const liveUpdate = Object.assign({}, controlRow,{switchState:true,
+            control:Object.assign({},controlRow.control,{value:24})});
+        const updated = RowProjection.buildTreeRows([liveUpdate],{title:"Parent"},icon);
+        check("projection-live-update-retains-structure",
+            RowProjection.structureSignature(projected) === RowProjection.structureSignature(updated));
+        const newRange = Object.assign({}, liveUpdate,{control:Object.assign({},liveUpdate.control,{to:200})});
+        check("projection-range-change-invalidates-structure",
+            RowProjection.structureSignature(projected) !== RowProjection.structureSignature(
+                RowProjection.buildTreeRows([newRange],{title:"Parent"},icon)));
         // Exercise the real transition owner: resets must cancel pending
         // entry callbacks and cleanup timers, including unusual stable keys.
         transitions.resetModel();
