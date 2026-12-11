@@ -19,6 +19,8 @@ PanelWindow {
 
     property alias query: controller.query
     property var shellScreenState: null
+    // Only the isolated test entrypoint injects a fixture environment.
+    property var fixtureEnvironment: null
     property string backendSet: "all"
     property var backendSets: ({
         "all": [backendsBackend, desktopActionsBackend, calculatorBackend, desktopBackend, filesBackend, webBackend, workerTestBackend],
@@ -64,7 +66,7 @@ PanelWindow {
             });
         else
             launcherRevealed = true;
-        focusGrab.active = true;
+        focusGrab.active = !root.fixtureEnvironment;
         input.forceActiveFocus();
     }
 
@@ -729,10 +731,13 @@ PanelWindow {
 
     function visualMetrics() {
         const items = [];
+        const controls = [];
         if (resultsList) {
             for (let i = 0; i < transitionCoordinator.model.count; i += 1) {
                 const row = transitionCoordinator.model.get(i);
-                const delegate = resultsList.itemAtIndex(row.rank);
+                const delegate = resultsList.itemForKey(row.key, true);
+                if (delegate && delegate.phase !== "leaving" && delegate.item && typeof delegate.item.controlMetrics === "function")
+                    controls.push(...delegate.item.controlMetrics());
                 items.push({
                     modelIndex: i,
                     key: row.key,
@@ -766,7 +771,10 @@ PanelWindow {
             input: inputGeom,
             resultsFrame: frameGeom,
             resultsList: listGeom,
-            items: items
+            items: items,
+            controls: controls,
+            inputFocused: input.activeFocus,
+            screen: { width: root.width, height: root.height }
         };
     }
 
@@ -825,7 +833,8 @@ PanelWindow {
 
     LauncherController {
         id: controller
-        backends: root.backends
+        backends: root.fixtureEnvironment ? [] : root.backends
+        fixtureEnvironment: root.fixtureEnvironment
         maxResults: root.visibleResultRows
 
         onQueryReplacementRequested: function(text) {
@@ -846,7 +855,7 @@ PanelWindow {
         id: card
         property real revealOffset: root.launcherRevealed ? 0 : -Config.spacing.sm
 
-        width: Math.min(640, Math.max(360, root.width * 0.42))
+        width: Math.min(640, Math.max(360, root.width * 0.42), Math.max(1, root.width - Config.spacing.sm * 2))
         height: content.implicitHeight + Config.spacing.sm * 2
         opacity: root.launcherRevealed ? 1 : 0
         anchors.top: parent.top
@@ -1052,7 +1061,9 @@ PanelWindow {
                 readonly property real targetHeight: {
                     const contentHeight = transitionCoordinator.contentHeight || resultsList.contentHeight || 0;
                     const bootstrapHeight = transitionCoordinator.hasActiveItems ? root.rowHeight : 0;
-                    return Math.min(Math.max(contentHeight, bootstrapHeight), root.rowHeight * root.visibleResultRows);
+                    const available = Math.max(0, root.height - card.y - input.height - feedback.height
+                        - Config.spacing.sm * 5);
+                    return Math.min(Math.max(contentHeight, bootstrapHeight), root.rowHeight * root.visibleResultRows, available);
                 }
 
                 visible: targetHeight > 0 || resultsList.contentHeight > 0
@@ -1073,11 +1084,13 @@ PanelWindow {
                     var height = current.height;
 
                     if (controller.navigation.isInTree()) {
-                        var treeRowH = 44;
-                        if (current.item && current.item.treeRowHeight)
-                            treeRowH = current.item.treeRowHeight;
-                        y += root.rowHeight + Math.max(0, controller.treeVisualRow) * treeRowH;
-                        height = treeRowH;
+                        const tree = current.item && current.item.treeView;
+                        const child = tree && tree.itemAtCell(Qt.point(0, controller.treeVisualRow));
+                        if (child) {
+                            const position = child.mapToItem(resultsList.contentItem, 0, 0);
+                            y = position.y;
+                            height = child.height;
+                        }
                     }
 
                     if (y < resultsList.contentY)

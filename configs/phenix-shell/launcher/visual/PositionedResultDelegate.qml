@@ -18,7 +18,7 @@ TransitionListRow {
     readonly property var result: root.payload
     readonly property Item item: content.item
 
-    signal activated(int rank)
+    signal activated(string key)
 
     Loader {
         id: content
@@ -64,7 +64,7 @@ TransitionListRow {
         if (loaded.activated) {
             loaded.activated.connect(function() {
                 if (root.phase !== "leaving")
-                    root.activated(root.rank);
+                    root.activated(root.controller ? root.controller.rowKey(root.result) : root.key);
             });
         }
 

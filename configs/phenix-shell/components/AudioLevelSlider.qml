@@ -23,6 +23,11 @@ Item {
     signal iconClicked
     signal valueModified(real value)
 
+    function controlGeometry() {
+        var point = slider.mapToItem(null, 0, 0);
+        return { x: point.x, y: point.y, width: slider.width, height: slider.height, value: slider.value, enabled: slider.enabled };
+    }
+
     implicitWidth: row.implicitWidth
     implicitHeight: row.implicitHeight
 

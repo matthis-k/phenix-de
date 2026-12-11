@@ -12,6 +12,7 @@ Item {
     property var controller: null
     property string query: ""
     property var backends: []
+    property var fixtureEnvironment: null
     property var routingTree: null
     property int maxResults: 12
     property bool loading: false
@@ -120,6 +121,12 @@ Item {
         }
 
         tracer.info("startSearch", function() { return { text: text, generation: requestGeneration, bump: bumpAsyncGeneration }; });
+        if (root.fixtureEnvironment) {
+            root.controller.setResults(root.fixtureEnvironment.rows(text), text);
+            loading = false;
+            return;
+        }
+
         var ag = bumpAsyncGeneration ? (root.asyncGeneration += 1) : root.asyncGeneration;
         var revision = root.queryRevision;
         var backendPorts = BackendContract.adaptAll(root.backends || []);

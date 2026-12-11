@@ -56,8 +56,8 @@ Item {
     CommandExecutor {
         id: commandExecutor
         runtime: runtimePort
-        controlPort: controlPort
-        serviceCommands: serviceCommands
+        controlPort: root.controller && root.controller.fixtureEnvironment || controlPort
+        serviceCommands: root.controller && root.controller.fixtureEnvironment || serviceCommands
         legacyIntentExecutor: legacyIntentExecutor
     }
 

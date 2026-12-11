@@ -27,18 +27,18 @@ Flickable {
     contentWidth: width
     contentHeight: coordinator ? coordinator.contentHeight : 0
 
-    function itemAtIndex(index) {
-        let best = null;
+    function itemForKey(key, includeLeaving) {
         for (let i = 0; i < repeater.count; i += 1) {
             const item = repeater.itemAt(i);
-            if (!item)
-                continue;
-            if (item.rank === index || item.targetRank === index) {
-                best = item;
-                break;
-            }
+            if (item && item.key === key && (includeLeaving || item.phase !== "leaving"))
+                return item;
         }
-        return best;
+        return null;
+    }
+
+    function itemAtIndex(index) {
+        const row = root.controller && root.controller.results[index];
+        return row ? itemForKey(root.controller.rowKey(row), false) : null;
     }
 
     function settleLayout() {
@@ -46,8 +46,7 @@ Flickable {
     }
 
     function pinContentToTopIfNeeded() {
-        if (contentHeight <= height || (!root.controller || !root.controller.isInTree || (!root.controller.isInTree() && repeater.count <= root.visibleResultRows)))
-            contentY = 0;
+        contentY = Math.max(0, Math.min(contentY, Math.max(0, contentHeight - height)));
     }
 
     onContentHeightChanged: Qt.callLater(settleLayout)
@@ -72,11 +71,13 @@ Flickable {
 
             width: root.width
 
-            onActivated: function(rank) {
+            onActivated: function(key) {
                 if (!root.controller)
                     return;
-
-                root.controller.selectedIndex = rank;
+                const index = root.controller.results.findIndex(row => root.controller.rowKey(row) === key);
+                if (index < 0)
+                    return;
+                root.controller.applyNavigationTarget({ key: key, parentIndex: index, depth: 0 });
                 var result = root.controller._handleActivationWithConfirm();
                 if (result && result.closeRequested)
                     root.closeRequested();

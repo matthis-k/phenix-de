@@ -26,6 +26,8 @@ QtObject {
             var key = result && root.controller.rowKey(result);
             root.controller.navigation.patchRow(key, { switchState: result.switchState });
         }
+        if (root.controller && root.controller.fixtureEnvironment)
+            return;
         Qt.callLater(function() {
             if (root.controller && typeof root.controller.searchRequested === "function")
                 root.controller.searchRequested(root.controller.query, root.controller.generation);

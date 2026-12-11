@@ -14,6 +14,11 @@ ColumnLayout {
     property real value: 1
     signal valueModified(real value)
 
+    function controlGeometry() {
+        var point = modeSlider.mapToItem(null, 0, 0);
+        return { x: point.x, y: point.y, width: modeSlider.width, height: modeSlider.height, value: modeSlider.value, enabled: modeSlider.enabled };
+    }
+
     function modeIndex() { return Math.round(root.value); }
 
     function modeLabel() {

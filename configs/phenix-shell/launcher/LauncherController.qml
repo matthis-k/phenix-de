@@ -19,6 +19,7 @@ Item {
     property var policyResolver: defaultPolicyResolver
     property alias query: searchSession.query
     property var backends: []
+    property var fixtureEnvironment: null
     property alias results: navigation.results
     property var routingTree: RoutingTree.makeTree()
     property alias selectedIndex: navigation.selectedIndex
@@ -79,6 +80,7 @@ Item {
         id: searchSession
         controller: root
         backends: root.backends
+        fixtureEnvironment: root.fixtureEnvironment
         routingTree: root.routingTree
         maxResults: root.maxResults
 

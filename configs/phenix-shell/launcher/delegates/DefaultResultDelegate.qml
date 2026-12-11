@@ -25,6 +25,7 @@ Rectangle {
     readonly property int switchControlWidth: 132
     readonly property int switchActionButtonWidth: 40
     property int treeRowHeight: 44
+    property string treeStructureSignature: ""
     readonly property bool hasSlider: !!result.control && result.control.kind === "slider"
     readonly property var sliderNode: sliderNodeFor(result.control)
     readonly property real sliderValue: sliderValueFor(result.control, sliderNode)
@@ -227,6 +228,7 @@ Rectangle {
             }
 
             Item {
+                visible: root.confirming || (root.showActionHint && !!root.defaultAction && !switchColumn.visible && !sliderColumn.visible)
                 Layout.preferredWidth: 92
                 Layout.minimumWidth: 92
                 Layout.alignment: Qt.AlignVCenter
@@ -317,7 +319,7 @@ Rectangle {
                     value: root.sliderValue
                     valueText: Math.round(root.sliderValue) + "%"
                     sliderFocusPolicy: Qt.NoFocus
-                    showIcon: false
+                    showIcon: root.hasSwitchActions(root.result)
                     iconName: root.sliderIconName()
                     iconColor: root.sliderNode && root.sliderNode.audio && root.sliderNode.audio.muted ? Config.styling.critical : Config.styling.text0
                     accentColor: root.sliderNode && root.sliderNode.audio && root.sliderNode.audio.muted ? Config.styling.critical : Config.colors.blue
@@ -326,13 +328,16 @@ Rectangle {
                     enabled: root.sliderEnabled()
                     Layout.fillWidth: true
                     onIconClicked: {
-                        if (root.sliderNode && root.sliderNode.audio)
-                            root.sliderNode.audio.muted = !root.sliderNode.audio.muted;
+                        if (root.controller) {
+                            if (!root.selectThisResult()) return;
+                            root.controller.activateResultAction(root.controller.findTreeRowData(root.controller.rowKey(root.result)), "toggle");
+                        }
                     }
                     onValueModified: root.applySliderValue(value)
                 }
 
                 PowerProfileSlider {
+                    id: profileControl
                     visible: root.result.control && root.result.control.target === "power-profile"
                     value: root.sliderValue
                     onValueModified: root.applySliderValue(value)
@@ -428,7 +433,10 @@ Rectangle {
                     }
 
                     function rowRevealHeight(row) {
-                        return root.treeRowHeight * childTreeView.rowRevealProgress(row);
+                        const index = childTreeView.index(row, 12);
+                        const control = index.valid ? treeModel.data(index, "display") : null;
+                        const height = control && control.target === "power-profile" ? Math.max(64, root.treeRowHeight) : root.treeRowHeight;
+                        return height * childTreeView.rowRevealProgress(row);
                     }
 
                     function rowRevealProgress(row) {
@@ -447,7 +455,15 @@ Rectangle {
                     function isAnimatedDescendant(row) {
                         return childTreeView.animatedParentRow >= 0
                             && row > childTreeView.animatedParentRow
-                            && childTreeView.depth(row) > childTreeView.animatedParentDepth;
+                            && childTreeView.depth(row) > childTreeView.animatedParentDepth
+                            && childTreeView.isWithinAnimatedBranch(row);
+                    }
+
+                    function isWithinAnimatedBranch(row) {
+                        for (var i = childTreeView.animatedParentRow + 1; i < row; i += 1)
+                            if (childTreeView.depth(i) <= childTreeView.animatedParentDepth)
+                                return false;
+                        return true;
                     }
 
                     function expandAnimated(row) {
@@ -531,11 +547,21 @@ Rectangle {
     function reloadTreeModel(resetAnimation) {
         if (!treeModel)
             return;
+        var next = root.buildTreeRows(root.result.children || []);
+        // Values and switch state are read from live row DTOs; changing them
+        // must not reset TreeView delegates or cancel an in-progress gesture.
+        var signature = JSON.stringify(next, function(key, value) {
+            return key === "switchState" || key === "value" ? undefined : value;
+        });
+        if (signature === root.treeStructureSignature)
+            return;
+        root.treeStructureSignature = signature;
         var shouldResetAnimation = resetAnimation === undefined ? true : resetAnimation;
         var generation = shouldResetAnimation ? root.resetTreeAnimation() : root.treeAnimationGeneration;
-        treeModel.rows = root.buildTreeRows(root.result.children || []);
+        treeModel.rows = next;
         Qt.callLater(function() {
             root.expandDefaultTreeRows();
+            root.syncControllerTreeView();
             if (shouldResetAnimation)
                 root.settleTreeAnimationLater(generation);
         });
@@ -629,6 +655,30 @@ Rectangle {
         return actions.some(function(action) { return action && (action.id === "on" || action.id === "off" || action.id === "toggle"); });
     }
 
+    function controlMetrics() {
+        var metrics = [];
+        var key = root.controller ? root.controller.rowKey(root.result) : root.result.id;
+        var rowPoint = root.mapToItem(null, 0, 0);
+        var bounds = { x: rowPoint.x, y: rowPoint.y, width: root.width, height: root.height };
+        if (sliderColumn.visible) {
+            var control = profileControl.visible ? profileControl : resultSliderControl;
+            var item = control.controlGeometry();
+            metrics.push(Object.assign(item, { key: key, kind: "slider", row: bounds }));
+        } else if (switchColumn.visible && root.hasSwitchActions(root.result)) {
+            var point = switchControl.mapToItem(null, 0, 0);
+            metrics.push({ key: key, kind: "switch", x: point.x, y: point.y, width: switchControl.width,
+                height: switchControl.height, value: switchControl.checked, enabled: switchControl.enabled, row: bounds });
+        }
+        if (root.expanded && childTreeView.visible) {
+            for (var row = 0; row < childTreeView.rows; row += 1) {
+                var child = childTreeView.itemAtCell(Qt.point(0, row));
+                if (child && typeof child.controlMetrics === "function")
+                    metrics.push(...child.controlMetrics());
+            }
+        }
+        return metrics;
+    }
+
     function sliderNodeFor(control) {
         if (!control || (control.target !== "pipewire" && control.target !== "pipewire-mute"))
             return null;
@@ -663,6 +713,8 @@ Rectangle {
     function sliderValueFor(control, node) {
         if (!control || control.kind !== "slider")
             return 0;
+        if (root.controller && root.controller.fixtureEnvironment)
+            return root.controller.fixtureEnvironment.read(control);
         if (control.target === "brightness")
             return Brightness.percent;
         if (control.target === "pipewire" && node && node.audio)
@@ -675,6 +727,8 @@ Rectangle {
     function sliderEnabled() {
         if (!root.result.control || root.result.control.kind !== "slider")
             return false;
+        if (root.controller && root.controller.fixtureEnvironment)
+            return true;
         if (root.result.control.target === "brightness")
             return Brightness.available;
         if (root.result.control.target === "power-profile")
