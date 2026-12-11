@@ -123,6 +123,8 @@ Singleton {
         var totalStart = Tokenize.nowMs();
         var routingTree = options && options.routingTree;
         var ctx = Object.assign({ query: null, directive: null, routingTree: routingTree, route: null, visibilityThreshold: 0.18, showHidden: false, includePath: true, _policyTimings: null }, options || {});
+        // The resolver memo is shared by all derived child contexts.
+        ctx._resolvedPolicyBindings = Object.create(null);
         if (ctx.trace) {
             ctx._evidenceTrace = {};
             ctx._scoreTrace = {};

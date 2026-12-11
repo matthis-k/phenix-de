@@ -25,6 +25,9 @@ ShellRoot {
             launcher.open("desktop");
             return JSON.stringify({ ok: true });
         }
+        function policyTrace(payload: string): string {
+            return launcher.debugPolicies(payload);
+        }
         function fixtureState(): string {
             return JSON.stringify({ values: fixtures.values, effectCount: fixtures.effectCount });
         }

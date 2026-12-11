@@ -485,7 +485,10 @@ PanelWindow {
                 expanded: isExpanded,
                 visible: row.ownVisible !== false,
                 breadcrumbText: row.breadcrumbText || null,
-                defaultAction: row.defaultAction ? (typeof row.defaultAction === "string" ? row.defaultAction : (row.defaultAction.id || null)) : null
+                defaultAction: row.defaultAction ? (typeof row.defaultAction === "string" ? row.defaultAction : (row.defaultAction.id || null)) : null,
+                nodeId: row.nodeId || "",
+                projection: row.projection || null,
+                actionPayload: row.actions ? (row.actions.find(a => a.default) || {}).payload || null : null
             };
         }
 
@@ -507,7 +510,10 @@ PanelWindow {
                 expanded: false,
                 visible: r.ownVisible !== false,
                 breadcrumbText: r.breadcrumbText || null,
-                defaultAction: r.defaultAction ? (typeof r.defaultAction === "string" ? r.defaultAction : (r.defaultAction.id || null)) : null
+                defaultAction: r.defaultAction ? (typeof r.defaultAction === "string" ? r.defaultAction : (r.defaultAction.id || null)) : null,
+                nodeId: r.nodeId || "",
+                projection: r.projection || null,
+                actionPayload: r.actions ? (r.actions.find(a => a.default) || {}).payload || null : null
             };
         }
 

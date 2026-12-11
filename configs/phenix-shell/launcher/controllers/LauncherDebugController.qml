@@ -801,7 +801,7 @@ Item {
 
         // Run query through normal pipeline — with the SAME searchOptions as the UI (no showHidden)
         if (source === "query" && query) {
-            var opts = Object.assign({}, controller.searchOptions(), { trace: false });
+            var opts = Object.assign({}, controller.searchOptions(), { trace: args.trace === true });
             var output = Engine.search(controller.backends || [], query, controller.stateForSearch(), opts);
             if (!output || !output.evaluation) {
                 return { args: args, error: { code: "no_evaluation", message: "Pipeline did not produce evaluation" } };

@@ -154,7 +154,12 @@ Singleton {
             if (Math.abs(delta) > 0.0001) return delta;
             var structuralDepthDelta = structuralDepth(a.ev) - structuralDepth(b.ev);
             if (structuralDepthDelta !== 0) return structuralDepthDelta;
-            return a.depth - b.depth;
+            var depthDelta = a.depth - b.depth;
+            if (depthDelta !== 0) return depthDelta;
+            var aLabel = String(a.ev.node.label || "");
+            var bLabel = String(b.ev.node.label || "");
+            return aLabel.length - bLabel.length || aLabel.localeCompare(bLabel)
+                || String(a.ev.node.id).localeCompare(String(b.ev.node.id));
         });
 
         tracer.info("shapeComplete", function() { return { collectedCount: collected.length, maxTreeDepth: ctx.maxTreeDepth >= 0 ? ctx.maxTreeDepth : 3 }; });
@@ -240,6 +245,17 @@ Singleton {
         var retainNames = profile.retainParent || [];
 
         var intentProjection = IntentProjection.evaluate(ev, ctx);
+        if (intentProjection && intentProjection.ambiguous) {
+            var matchedChildren = (ev.children || []).filter(function(child) {
+                return intentProjection.childIds.indexOf(child.node.id) >= 0;
+            });
+            DecisionTrace.initPolicyTrace(ev, ctx);
+            DecisionTrace.final(ev, ctx, "intent-projection",
+                { ambiguous: true, childIds: intentProjection.childIds },
+                [{ code: "ambiguous_child_intent", text: intentProjection.reason }]);
+            return { placement: "nested-group", mode: "nested-group", showParent: true,
+                suppressParentActions: true, children: matchedChildren };
+        }
         if (intentProjection && intentProjection.configured) {
             DecisionTrace.initPolicyTrace(ev, ctx);
             DecisionTrace.final(ev, ctx, "intent-projection", {

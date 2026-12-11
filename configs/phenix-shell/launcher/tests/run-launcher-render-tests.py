@@ -324,7 +324,7 @@ class Replay:
     def signature(state):
         return [(r["key"], r["placement"], r["depth"]) for r in state["rows"]]
 
-    def policy_trial(self, query, expected, kind):
+    def policy_trial(self, query, expected, kind, app=None):
         s = self.policy_search(query)
         keys = [r["key"] for r in s["rows"]]
         self.check("policy:unique:" + query, len(keys) == len(set(keys)))
@@ -332,8 +332,27 @@ class Replay:
         match = any(expected.casefold() in
                     (r["title"] + " " + (r.get("subtitle") or "") + " " + " ".join(map(str, r.get("path") or []))).casefold()
                     for r in s["rows"])
-        self.report["policy_trials"].append({"query": query, "kind": kind, "expected": expected,
-                                            "retrieved": match, "rows": s["rows"]})
+        if kind == "secondary" and app:
+            # Text alone is insufficient: action must belong to the intended app.
+            match = any(r["title"].casefold() == expected.casefold()
+                        and (r.get("actionPayload") or {}).get("entryId") == app["desktopName"]
+                        for r in s["rows"])
+        record = {"query": query, "kind": kind, "expected": expected,
+                  "retrieved": match, "rows": s["rows"]}
+        if not match and app:
+            owner = "desktop:apps:" + app["desktopName"].removesuffix(".desktop").replace("-", "_")
+            node_ids = [owner]
+            if kind == "secondary":
+                node_ids += [owner + ":" + a["id"] for a in app["actions"] if a["name"] == expected]
+            record["traces"] = {}
+            for node_id in node_ids:
+                try:
+                    record["traces"][node_id] = self.ipc("policyTrace", json.dumps({
+                        "query": query, "nodeId": node_id, "trace": True
+                    }))
+                except (ValueError, sp.SubprocessError) as error:
+                    record["traces"][node_id] = {"error": str(error)}
+        self.report["policy_trials"].append(record)
         return s, match
 
     def run_policies(self):
@@ -356,7 +375,7 @@ class Replay:
                        (name.upper(), name, "case"), (typo, token, "typo"),
                        (token + " " + action, action, "secondary")]
             for query, expected, kind in queries:
-                state, matched = self.policy_trial(query, expected, kind)
+                state, matched = self.policy_trial(query, expected, kind, app)
                 counts[kind][0] += int(matched)
                 counts[kind][1] += 1
             first = self.policy_search(name)
@@ -369,6 +388,14 @@ class Replay:
         self.capture("policy-01-ambiguous", self.policy_search("window")["query"])
         self.capture("policy-02-app-family", self.policy_search("aurora")["query"])
         self.capture("policy-03-secondary", self.policy_search("aurora private")["query"])
+        child = self.policy_search("private window")
+        self.check("policy:child-without-parent-query",
+                   any(r["title"] == "Private Window" for r in child["rows"]))
+        self.capture("policy-03a-child-only", child["query"])
+        expanded = self.policy_search("Aurora Browser ")
+        self.check("policy:trailing-space-expands",
+                   any(r["title"] == "Private Window" for r in expanded["rows"]))
+        self.capture("policy-03b-trailing-space", expanded["query"])
         self.capture("policy-04-large-results", self.policy_search("system")["query"])
         final = self.policy_search("zzzz-nonexistent-9834")
         self.check("policy:unrelated-no-results", final["resultsCount"] == 0)

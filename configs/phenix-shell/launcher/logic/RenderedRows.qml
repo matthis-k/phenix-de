@@ -171,6 +171,12 @@ Singleton {
             defaultActionMetadata.explicit = !!intentRow.explicitAction;
         var projectedTitle = intentRow ? intentRow.title : node.label;
         var projectedSubtitle = intentRow ? intentRow.subtitle : node.subtitle;
+        // A projected action uses the app's row identity. Render the owning
+        // application explicitly; otherwise all "Private Window" rows look alike.
+        if (intentRow && intentRow.subjectSelected) {
+            breadcrumbs = chain.map(function(ancestor) { return ancestor.label || ancestor.id; });
+            breadcrumbText = breadcrumbs.join(" > ");
+        }
         var projectedIcon = intentRow ? intentRow.icon : node.icon;
         var projectedIconColor = intentRow ? intentRow.iconColor : node.iconColor || null;
         var projectedScore = shapedItem && shapedItem.sortScore !== undefined ? shapedItem.sortScore : ev.score;

@@ -24,6 +24,9 @@ Singleton {
         for (var ti = 0; ti < query.tokens.length; ti += 1) {
             var token = query.tokens[ti];
             var tokenNorm = token.normalized;
+            var tokenStart = out.length;
+            // Each lexical channel supplies exactly one vote per token/field.
+            // Strategies are ordered fallbacks, not independent evidence.
             if (ids.indexOf("exact") >= 0) {
                 if (exactPhrase) {
                     var exactWord = field.words[ti];
@@ -38,6 +41,7 @@ Singleton {
                         out.push(evidence("exact", field, "exact-word", 0.96, field.weight, [{ start: words[wi].start, end: words[wi].end, kind: "exact" }], "word equals token", { tokenIndex: ti, exactness: "exact" }));
                 }
             }
+            if (finishLexicalToken(out, tokenStart)) continue;
             if (ids.indexOf("prefix") >= 0) {
                 if (tokenNorm.length >= 2 || fieldPrimary) {
                     for (var pwi = 0; pwi < field.words.length; pwi += 1) {
@@ -50,16 +54,7 @@ Singleton {
                 }
             }
             var tokenLen = tokenNorm.length;
-            if (ids.indexOf("substring") >= 0 && tokenLen >= 3) {
-                var start = 0;
-                var normText = field.normText;
-                while (true) {
-                    var idx = normText.indexOf(tokenNorm, start);
-                    if (idx < 0) break;
-                    out.push(evidence("substring", field, "substring", 0.66, field.weight * 0.75, [{ start: idx, end: idx + token.raw.length, kind: "substring" }], "token occurs inside field", { tokenIndex: ti, exactness: "substring" }));
-                    start = idx + Math.max(1, tokenLen);
-                }
-            }
+            if (finishLexicalToken(out, tokenStart)) continue;
             if (ids.indexOf("compact") >= 0 && tokenLen >= 3) {
                 var compactToken = Tokenize.compactWithMap(token.raw).compact || tokenNorm;
                 var cidx = field.compact.compact.indexOf(compactToken);
@@ -76,6 +71,7 @@ Singleton {
                     }
                 }
             }
+            if (finishLexicalToken(out, tokenStart)) continue;
             if (ids.indexOf("acronym") >= 0 && tokenLen >= 2) {
                 var acronym = field._acronymStr || (function(f) {
                     var al = f.acronymLetters;
@@ -93,6 +89,18 @@ Singleton {
                     out.push(evidence("acronym", field, acronym === tokenNorm ? "acronym-exact" : "acronym-prefix", acronym === tokenNorm ? 0.91 : 0.82, field.weight * 0.92, ranges, "token matches acronym", { tokenIndex: ti, exactness: acronym === tokenNorm ? "exact" : "prefix" }));
                 }
             }
+            if (finishLexicalToken(out, tokenStart)) continue;
+            if (ids.indexOf("substring") >= 0 && tokenLen >= 3) {
+                var start = 0;
+                var normText = field.normText;
+                while (true) {
+                    var idx = normText.indexOf(tokenNorm, start);
+                    if (idx < 0) break;
+                    out.push(evidence("substring", field, "substring", 0.66, field.weight * 0.75, [{ start: idx, end: idx + token.raw.length, kind: "substring" }], "token occurs inside field", { tokenIndex: ti, exactness: "substring" }));
+                    start = idx + Math.max(1, tokenLen);
+                }
+            }
+            if (finishLexicalToken(out, tokenStart)) continue;
             if (ids.indexOf("fuzzy") >= 0 && tokenLen >= 3) {
                 for (var fwi = 0; fwi < field.words.length; fwi += 1) {
                     var fword = field.words[fwi];
@@ -104,8 +112,18 @@ Singleton {
                     out.push(evidence("fuzzy", field, "fuzzy-word", 0.44 + similarity * 0.16, field.weight * 0.55, [{ start: fword.start, end: fword.end, kind: "fuzzy" }], "token is within bounded edit distance of word", { tokenIndex: ti, exactness: "fuzzy" }));
                 }
             }
+            finishLexicalToken(out, tokenStart);
         }
         return out;
+    }
+
+    function finishLexicalToken(out, start) {
+        if (out.length === start) return false;
+        var best = out[start];
+        for (var i = start + 1; i < out.length; i += 1)
+            if (isBetterEvidence(out[i], best)) best = out[i];
+        out.splice(start, out.length - start, best);
+        return true;
     }
 
     readonly property var matchField: prof.fn("matchField", _matchField)
