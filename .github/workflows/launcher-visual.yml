@@ -22,8 +22,20 @@ jobs:
         include:
           - width: 1366
             height: 768
+            suite: controls
+            seed: 271828
           - width: 800
             height: 480
+            suite: controls
+            seed: 271828
+          - width: 1366
+            height: 768
+            suite: policies
+            seed: 271828
+          - width: 800
+            height: 480
+            suite: policies
+            seed: 314159
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
       - uses: cachix/install-nix-action@a49548c11d9846ad46ecc0115273879b045f001c # v31
@@ -36,11 +48,12 @@ jobs:
       - name: Replay native launcher input and capture
         run: |
           nix develop .#launcher-visual --command python configs/phenix-shell/launcher/tests/run-launcher-render-tests.py \
-            --width ${{ matrix.width }} --height ${{ matrix.height }} --output "$RUNNER_TEMP/launcher-visual"
+            --width ${{ matrix.width }} --height ${{ matrix.height }} --suite ${{ matrix.suite }} \
+            --seed ${{ matrix.seed }} --output "$RUNNER_TEMP/launcher-visual"
       - name: Upload screenshots, logs and state
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: launcher-${{ matrix.width }}x${{ matrix.height }}
+          name: launcher-${{ matrix.suite }}-${{ matrix.width }}x${{ matrix.height }}-${{ matrix.seed }}
           path: ${{ runner.temp }}/launcher-visual
           if-no-files-found: warn

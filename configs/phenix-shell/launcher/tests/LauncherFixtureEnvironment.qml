@@ -6,6 +6,7 @@ QtObject {
     id: root
     property var values: ({ brightness: 45, volume: 65, profile: 1, wifi: true, mute: false })
     property int effectCount: 0
+    property bool useSearchPolicies: false
 
     function write(key, value) {
         values = Object.assign({}, values, { [key]: value });

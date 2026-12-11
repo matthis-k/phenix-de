@@ -758,8 +758,9 @@ PanelWindow {
             }
         }
 
-        const cardGeom = card ? { x: card.x, y: card.y, width: card.width, height: card.height } : {};
-        const inputGeom = input ? { x: input.x, y: input.y, width: input.width, height: input.height } : {};
+        const cardGeom = card ? { x: card.x, y: card.y, width: card.width, height: card.height, opacity: card.opacity, revealOffset: card.revealOffset } : {};
+        const inputPoint = input.mapToItem(null, 0, 0);
+        const inputGeom = { x: inputPoint.x, y: inputPoint.y, width: input.width, height: input.height };
         const frameGeom = resultsFrame ? { x: resultsFrame.x, y: resultsFrame.y, width: resultsFrame.width, height: resultsFrame.height, targetHeight: resultsFrame.targetHeight } : {};
         const listGeom = resultsList ? { x: resultsList.x, y: resultsList.y, width: resultsList.width, height: resultsList.height, contentHeight: resultsList.contentHeight, contentY: resultsList.contentY } : {};
 
@@ -833,7 +834,7 @@ PanelWindow {
 
     LauncherController {
         id: controller
-        backends: root.fixtureEnvironment ? [] : root.backends
+        backends: root.fixtureEnvironment && !root.fixtureEnvironment.useSearchPolicies ? [] : root.backends
         fixtureEnvironment: root.fixtureEnvironment
         maxResults: root.visibleResultRows
 

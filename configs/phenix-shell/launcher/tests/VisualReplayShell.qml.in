@@ -19,6 +19,12 @@ ShellRoot {
         function interact(payload: string): string {
             return launcher.interactJson(payload);
         }
+        function policyMode(): string {
+            launcher.interactJson(JSON.stringify({ action: "reset" }));
+            fixtures.useSearchPolicies = true;
+            launcher.open("desktop");
+            return JSON.stringify({ ok: true });
+        }
         function fixtureState(): string {
             return JSON.stringify({ values: fixtures.values, effectCount: fixtures.effectCount });
         }

@@ -37,3 +37,22 @@ The visual replay workflow uploads evidence on both success and failure.
 CI produces `contact-sheet.png` and `index.html` from the original screenshots, in addition to the full-resolution PNGs, JSON and diffs. The contact sheet is an overview, not a substitute for inspecting original pixels. Failure artifacts include the last obtainable screenshot and startup logs. No installation on the user's desktop is necessary.
 
 The GPU-less CI runner uses Qt Quick's software scene-graph renderer on the headless Wayland compositor. This captures the native layout and controls, but GPU-only effects are not guaranteed to match a hardware-rendered desktop. Blank screenshots are explicitly rejected.
+
+## Seeded search-policy evaluation
+
+Run with `--suite policies --seed 271828`. The real DesktopAppsBackend consumes
+192 synthetic desktop entries with overlapping terms, secondary actions, generic
+names and long variants, via its existing fixture port. This is separate from
+hand-authored renderer rows. The normal routing/evaluation/ranking/selection and
+rendering pipeline runs. Twelve representative app families produce exact,
+prefix, uppercase, deletion-typo and secondary-action queries, plus query cycles,
+no-match and dense result cases. Full ranking snapshots are diagnostic, not
+hard-coded expected order. Exact matches must be retrieved; prefix, case and
+secondary action recall have a provisional 75% floor; typo recall is reported
+rather than assuming typo tolerance is currently implemented. Seed, corpus,
+queries, observed rows and PNGs are uploaded. Multiple seeds run independently
+from control replay. Add further domain backend fixtures (network, file, GPU,
+etc.) instead of replacing the search engine with fake output.
+
+The settle gate observes the actual card opacity/offset and a stable geometry
+fingerprint over 300 ms, so opening animations are not mistaken for pixel drift.

@@ -39,8 +39,8 @@ ModelTreeBackendBase {
         return data.map(function(f) { return {
             id: f.desktopName || (f.name ? f.name.toLowerCase().replace(/[\s-]/g, "_") + ".desktop" : "unknown.desktop"),
             name: f.name || f.id || "",
-            genericName: null,
-            comment: null,
+            genericName: f.genericName || null,
+            comment: f.comment || null,
             icon: f.icon || "application-x-executable",
             actions: f.actions || [],
             noDisplay: false,

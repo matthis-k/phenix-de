@@ -4,6 +4,7 @@ import argparse
 import html
 import json
 import os
+import random
 from pathlib import Path
 import shutil
 import signal
@@ -59,10 +60,56 @@ class Replay:
                         LIBGL_ALWAYS_SOFTWARE="1", QT_SCALE_FACTOR="1",
                         QT_FONT_DPI="96", QS_ICON_THEME="Adwaita",
                         PHENIX_SHELL_TEST_MODE="1", PHENIX_DEV="0", LC_ALL="C.UTF-8")
+        # Existing desktop backend consumes this inventory through TestMode,
+        # not through the hand-authored control row fixture.
+        inventory = work / "desktop-inventory.json"
+        self.inventory = self.make_inventory(args.seed)
+        inventory.write_text(json.dumps(self.inventory, indent=2))
+        shutil.copyfile(inventory, self.output / "desktop-inventory.json")
+        self.env.update(PHENIX_SHELL_DESKTOP_FIXTURE=str(inventory), QML_XHR_ALLOW_FILE_READ="1")
         self.config = work / "quickshell"
         shutil.copytree(SHELL, self.config)
         shutil.copyfile(HERE / "VisualReplayShell.qml.in", self.config / "shell.qml")
-        self.report = {"resolution": [args.width, args.height], "captures": [], "checks": []}
+        self.report = {"resolution": [args.width, args.height], "suite": args.suite,
+                       "seed": args.seed, "captures": [], "checks": [], "policy_trials": []}
+
+    @staticmethod
+    def make_inventory(seed):
+        rng = random.Random(seed)
+        # Representative desktop names, shared tokens, secondary actions, long
+        # labels and near-duplicates. No real user inventory or executable.
+        families = [
+            ("Aurora Browser", "Web browser", "web-browser", ["New Window", "Private Window", "New Profile"]),
+            ("Nimbus Terminal", "Terminal emulator", "utilities-terminal", ["New Window", "New Tab"]),
+            ("Atlas Files", "File manager", "system-file-manager", ["New Window", "Home Folder"]),
+            ("Vector Studio", "Graphics editor", "applications-graphics", ["New Drawing", "Open Recent"]),
+            ("Orbit Music", "Music player", "multimedia-player", ["Play", "Next Track"]),
+            ("Harbor Mail", "Mail client", "internet-mail", ["Compose Message", "New Window"]),
+            ("Quartz Editor", "Text editor", "accessories-text-editor", ["New Document", "Open Recent"]),
+            ("Echo Recorder", "Audio recorder", "audio-input-microphone", ["New Recording", "Open Folder"]),
+            ("Lumen Photos", "Image viewer", "image-x-generic", ["Import Photos", "Slideshow"]),
+            ("Delta Monitor", "System monitor", "utilities-system-monitor", ["Processes", "Resources"]),
+            ("Cobalt Notes", "Notebook", "accessories-text-editor", ["New Note", "Search Notes"]),
+            ("Sable Settings", "System settings", "preferences-system", ["Network Settings", "Display Settings"]),
+        ]
+        apps = []
+        for name, generic, icon, actions in families:
+            for variant in ["", " Beta", " Developer Edition", " Portable", " Workspace", " Classic"]:
+                full = name + variant
+                apps.append({"name": full, "desktopName": full.lower().replace(" ", "-") + ".desktop",
+                             "genericName": generic, "comment": f"{generic} — {full}",
+                             "icon": icon, "categories": ["Utility"],
+                             "actions": [{"id": a.lower().replace(" ", "-"), "name": a,
+                                          "icon": icon} for a in actions]})
+        for i in range(120):
+            kind = rng.choice(["Network", "Audio", "Display", "File", "System", "Workspace", "Media", "Developer"])
+            name = f"{kind} {rng.choice(['Inspector', 'Manager', 'Tools', 'Viewer', 'Utility'])} {i + 1}"
+            apps.append({"name": name, "desktopName": f"tool-{i}.desktop",
+                         "genericName": f"{kind} utility", "icon": "applications-system",
+                         "actions": [{"id": "settings", "name": "Settings"},
+                                     {"id": "new-window", "name": "New Window"}]})
+        rng.shuffle(apps)
+        return apps
 
     def command(self, *args, timeout=15):
         result = sp.run(args, env=self.env, text=True, timeout=timeout, capture_output=True)
@@ -151,17 +198,31 @@ class Replay:
         return self.interact("state")
 
     def settle(self, query):
+        previous = None
+        stable_since = None
         def settled():
+            nonlocal previous, stable_since
             s = self.state()
             v = s["visual"]
             if s["query"] != query or s["modelBusy"] or not s["revealed"]:
+                return None
+            card = v["card"]
+            if abs(card.get("opacity", 0) - 1) > 0.002 or abs(card.get("revealOffset", 1)) > 0.05:
                 return None
             if len(v["items"]) != s["resultsCount"]:
                 return None
             if any(i["phase"] != "live" or abs(i["y"] - i["targetY"]) > 1
                    or abs(i["height"] - i["targetHeight"]) > 1 for i in v["items"]):
                 return None
-            return s
+            fingerprint = json.dumps({
+                "card": v["card"], "input": v["input"], "frame": v["resultsFrame"],
+                "list": v["resultsList"], "items": v["items"], "controls": v["controls"]
+            }, sort_keys=True)
+            now = time.monotonic()
+            if fingerprint != previous:
+                previous, stable_since = fingerprint, now
+                return None
+            return s if now - stable_since >= 0.30 else None
         return wait_for(settled, f"settled {query!r}")
 
     def key(self, *keys):
@@ -219,7 +280,7 @@ class Replay:
         diff = ImageChops.difference(actual, expected)
         # Exclude only the text-input box (blinking cursor), not the result rows.
         c, i = state["visual"]["card"], state["visual"]["input"]
-        x, y = round(c["x"] + 8 + i["x"]), round(c["y"] + 8 + i["y"])
+        x, y = round(i["x"]), round(i["y"])
         ImageDraw.Draw(diff).rectangle((x, y, x + round(i["width"]), y + round(i["height"])), fill=(0, 0, 0))
         channels = diff.split()
         maximum = ImageChops.lighter(ImageChops.lighter(channels[0], channels[1]), channels[2])
@@ -253,8 +314,74 @@ class Replay:
             self.compare(name + "-baseline", image, reference, state)
         return state
 
+    def policy_search(self, query):
+        # Semantic input is intentional for the broad policy sweep. Separate
+        # scenarios still use native input to test the UI event path.
+        self.interact("setQuery", query=query)
+        return self.settle(query)
+
+    @staticmethod
+    def signature(state):
+        return [(r["key"], r["placement"], r["depth"]) for r in state["rows"]]
+
+    def policy_trial(self, query, expected, kind):
+        s = self.policy_search(query)
+        keys = [r["key"] for r in s["rows"]]
+        self.check("policy:unique:" + query, len(keys) == len(set(keys)))
+        self.check("policy:selection:" + query, not s["selectedKey"] or s["selectedKey"] in keys)
+        match = any(expected.casefold() in
+                    (r["title"] + " " + (r.get("subtitle") or "") + " " + " ".join(map(str, r.get("path") or []))).casefold()
+                    for r in s["rows"])
+        self.report["policy_trials"].append({"query": query, "kind": kind, "expected": expected,
+                                            "retrieved": match, "rows": s["rows"]})
+        return s, match
+
+    def run_policies(self):
+        require(self.ipc("policyMode").get("ok"), "Policy mode unavailable")
+        self.settle("")
+        rng = random.Random(self.args.seed)
+        base_apps = [a for a in self.inventory if a["name"] in
+                     {"Aurora Browser", "Nimbus Terminal", "Atlas Files", "Vector Studio",
+                      "Orbit Music", "Harbor Mail", "Quartz Editor", "Echo Recorder",
+                      "Lumen Photos", "Delta Monitor", "Cobalt Notes", "Sable Settings"}]
+        rng.shuffle(base_apps)
+        counts = {kind: [0, 0] for kind in ("exact", "prefix", "case", "typo", "secondary")}
+        for app in base_apps:
+            name = app["name"]
+            token = name.split()[0]
+            typo_at = rng.randrange(1, len(token) - 1)
+            typo = token[:typo_at] + token[typo_at + 1:]
+            action = rng.choice(app["actions"])["name"]
+            queries = [(name, name, "exact"), (token[:max(3, len(token)-2)], token, "prefix"),
+                       (name.upper(), name, "case"), (typo, token, "typo"),
+                       (token + " " + action, action, "secondary")]
+            for query, expected, kind in queries:
+                state, matched = self.policy_trial(query, expected, kind)
+                counts[kind][0] += int(matched)
+                counts[kind][1] += 1
+            first = self.policy_search(name)
+            self.policy_search(token + " ")
+            again = self.policy_search(name)
+            self.check("policy:type-cycle:" + name, self.signature(first) == self.signature(again))
+        self.report["policy_recall"] = {k: {"matched": v[0], "total": v[1]} for k, v in counts.items()}
+        # No exact ranking snapshots. Enforce strong match retrieval and report
+        # weaker typo tolerance separately until the existing policy is reviewed.
+        for kind in ("exact", "prefix", "case", "secondary"):
+            hits, total = counts[kind]
+            self.check("policy:recall:" + kind, hits >= (total if kind == "exact" else round(total * 0.75)))
+        self.capture("policy-01-ambiguous", self.policy_search("window")["query"])
+        self.capture("policy-02-app-family", self.policy_search("aurora")["query"])
+        self.capture("policy-03-secondary", self.policy_search("aurora private")["query"])
+        self.capture("policy-04-large-results", self.policy_search("system")["query"])
+        final = self.policy_search("zzzz-nonexistent-9834")
+        self.check("policy:unrelated-no-results", final["resultsCount"] == 0)
+        self.capture("policy-05-no-match", final["query"])
+
     def run(self):
         self.start()
+        if self.args.suite == "policies":
+            self.run_policies()
+            return
         self.capture("01-empty", "")
         self.query("controls")
         self.capture("02-controls", "controls")
@@ -343,6 +470,8 @@ def main():
     parser.add_argument("--width", type=int, default=1366)
     parser.add_argument("--height", type=int, default=768)
     parser.add_argument("--baseline", type=Path)
+    parser.add_argument("--suite", choices=["controls", "policies"], default="controls")
+    parser.add_argument("--seed", type=int, default=271828)
     parser.add_argument("--tolerance", type=float, default=0.001)
     args = parser.parse_args()
     require(0 <= args.tolerance <= 1, "Invalid tolerance")

@@ -121,7 +121,7 @@ Item {
         }
 
         tracer.info("startSearch", function() { return { text: text, generation: requestGeneration, bump: bumpAsyncGeneration }; });
-        if (root.fixtureEnvironment) {
+        if (root.fixtureEnvironment && !root.fixtureEnvironment.useSearchPolicies) {
             root.controller.setResults(root.fixtureEnvironment.rows(text), text);
             loading = false;
             return;
