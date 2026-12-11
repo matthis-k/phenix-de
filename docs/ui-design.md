@@ -182,3 +182,9 @@ slider fixtures emulate accepting or rejecting service requests without real I/O
 GraphStory uses the real GraphView, Graph, DataCollector and LegendButton with
 empty, single-sample, flat and varying deterministic datasets. Correlated detail
 states are explicit presets instead of invalid Cartesian combinations.
+
+Component artifacts also contain `components.html`: a grouped, offline index
+with cropped production widgets, declared properties, full screenshots and JSON
+state. Graph visibility overrides now live in GraphView rather than mutating the
+source graph's visible binding. Legends read the same pure visibility snapshot
+as the renderer. Source changes and collector revisions trigger redraws.

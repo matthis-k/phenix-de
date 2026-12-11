@@ -755,6 +755,11 @@ class Replay:
 
     def write_gallery(self):
         # Keep the original PNGs; the contact sheet is only an index for review.
+        if self.args.suite == "components":
+            from sys import path as module_path
+            module_path.insert(0,str(SHELL / "components/workbench"))
+            from gallery import write_component_gallery
+            write_component_gallery(self.output,self.report)
         captures = [(c["name"], self.output / c["png"]) for c in self.report["captures"]]
         failure = self.output / "failure.png"
         if failure.exists():

@@ -19,13 +19,10 @@ ActionButton {
         ? graphView.visibilityRevision
         : 0
     readonly property bool effectiveChecked: {
-        const _ = root.visibilityRevision;
-        if (!root.graphView || !root.graphView.isSeriesVisible)
+        if (!root.graphView)
             return false;
-
-        const names = root.seriesNames();
-        return names.length > 0
-            && names.some(name => root.graphView.isSeriesVisible(name) === true);
+        const visibility = root.graphView.seriesVisibility || {};
+        return root.seriesNames().some(name => visibility[name] === true);
     }
     readonly property color contentColor: Config.styling.textOnAccent
 

@@ -14,6 +14,8 @@ Item {
     readonly property var workbenchObservations: ({
         cpuVisible:cpuLegend.effectiveChecked,
         ramVisible:ramLegend.effectiveChecked,
+        cpuSourceVisible:cpu.visible,
+        ramSourceVisible:ram.visible,
         cpuSamples:cpuData.rawData.length,
         ramSamples:ramData.rawData.length,
         validBounds:plot.globalBounds.valid
