@@ -44,6 +44,63 @@ function scenarios(id) {
                 {op:"expect",path:"properties.value",fromRemembered:"value",delta:-5},{op:"capture",name:"dragged"}]},
             {id:"disabled",properties:{enabled:false},steps:[{op:"drag",from:0.5,to:0.85},{op:"expect",path:"properties.value",equals:50}]}
         ],
+        "switch-row":[
+            {id:"all-targets",steps:[
+                {op:"click",target:"label"},{op:"expect",path:"properties.checked",equals:true},
+                {op:"expect",path:"targets.switch.checked",equals:true},{op:"expect",path:"events.toggled",equals:1},
+                {op:"click",target:"switch"},{op:"expect",path:"properties.checked",equals:false},
+                {op:"expect",path:"events.toggled",equals:2},
+                {op:"click",target:"details"},{op:"expect",path:"events.navigated",equals:1},
+                {op:"expect",path:"events.toggled",equals:2},
+                {op:"edit",property:"modelChecked",value:true},{op:"expect",path:"targets.switch.checked",equals:true},
+                {op:"click",target:"label"},{op:"key",key:"space"},{op:"expect",path:"properties.checked",equals:true},
+                {op:"expect",path:"events.toggled",equals:4},{op:"capture",name:"checked"}]},
+            {id:"rejected-request",properties:{acceptChanges:false},steps:[
+                {op:"click",target:"label"},{op:"expect",path:"properties.checked",equals:false},
+                {op:"click",target:"switch"},{op:"expect",path:"targets.switch.checked",equals:false},
+                {op:"expect",path:"events.toggled",equals:2},
+                {op:"edit",property:"modelChecked",value:true},{op:"expect",path:"targets.switch.checked",equals:true}]},
+            {id:"disabled",properties:{enabled:false},steps:[
+                {op:"click",target:"label"},{op:"click",target:"switch"},{op:"click",target:"details"},
+                {op:"expect",path:"events.toggled",equals:0},{op:"expect",path:"events.navigated",equals:0}]}
+        ],
+        "labeled-slider":[
+            {id:"pointer-keyboard-commit",steps:[
+                {op:"drag",target:"slider",from:0.5,to:0.85},
+                {op:"expect",path:"properties.modelValue",minimum:70,maximum:100},
+                {op:"expect",path:"events.committed",equals:1},
+                {op:"remember",name:"value",path:"properties.modelValue"},{op:"key",key:"Left"},
+                {op:"expect",path:"properties.modelValue",fromRemembered:"value",delta:-5},
+                {op:"expect",path:"events.committed",equals:2},
+                {op:"edit",property:"modelValue",value:20},{op:"expect",path:"targets.slider.value",equals:20},
+                {op:"capture",name:"external-update"}]},
+            {id:"rejected-request",properties:{acceptChanges:false},steps:[
+                {op:"drag",target:"slider",from:0.5,to:0.85},
+                {op:"expect",path:"events.committed",equals:1},
+                {op:"expect",path:"properties.modelValue",equals:50},
+                {op:"expect",path:"targets.slider.value",equals:50}]},
+            {id:"disabled",properties:{enabled:false},steps:[
+                {op:"drag",target:"slider",from:0.5,to:0.85},
+                {op:"expect",path:"events.committed",equals:0},{op:"expect",path:"properties.modelValue",equals:50}]}
+        ],
+        "detail-toggle":[
+            {id:"local",steps:[{op:"click"},{op:"expect",path:"events.toggleRequested",equals:1}]},
+            {id:"parent-forced",properties:{detailed:true,forcedDetailed:true},steps:[
+                {op:"click"},{op:"expect",path:"events.toggleRequested",equals:0}]}
+        ],
+        "expandable":[{id:"external-state",steps:[
+            {op:"edit",property:"active",value:true},{op:"expect",path:"properties.expandedWithLabel",equals:true},
+            {op:"expect",path:"properties.implicitWidth",equals:160},{op:"capture",name:"expanded"},
+            {op:"edit",property:"labelText",value:""},{op:"expect",path:"properties.expandedWithLabel",equals:false},
+            {op:"expect",path:"properties.implicitWidth",equals:32}]}],
+        "graph":[{id:"data-and-visibility",steps:[
+            {op:"expect",path:"observations.cpuSamples",equals:20},
+            {op:"expect",path:"observations.validBounds",equals:true},
+            {op:"click",target:"cpu"},{op:"expect",path:"observations.cpuVisible",equals:false},
+            {op:"expect",path:"observations.ramVisible",equals:true},{op:"capture",name:"one-series"},
+            {op:"edit",property:"pattern",value:"empty"},{op:"expect",path:"observations.cpuSamples",equals:0},
+            {op:"capture",name:"empty"},{op:"edit",property:"pattern",value:"single"},
+            {op:"expect",path:"observations.cpuSamples",equals:1},{op:"capture",name:"single"}]}],
         "legend":[{id:"series-toggle",steps:[{op:"remember",name:"checked",path:"properties.effectiveChecked"},
             {op:"click"},{op:"expect",path:"properties.effectiveChecked",differentFrom:"checked"},{op:"capture",name:"hidden"}]}],
         "radial":[{id:"live-edit",steps:[{op:"remember",name:"revision",path:"revision"},

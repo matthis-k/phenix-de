@@ -586,7 +586,16 @@ class Replay:
                     expected=min(props["width"],props["height"],props["implicitSize"])
                     self.check(case+":aspect-size",state["properties"]["renderedSize"]==expected)
                 if not (sid=="badge" and props.get("text")==""):
+                    state = self.state()
                     self.check(case+":geometry",geometry_ok(state))
+                for name,target in state["targets"].items():
+                    if target["visible"]:
+                        g=state["geometry"]
+                        self.check(case+":target:"+name,
+                            target["width"]>0 and target["height"]>0
+                            and target["x"]>=g["x"]-1 and target["y"]>=g["y"]-1
+                            and target["x"]+target["width"]<=g["x"]+g["width"]+1
+                            and target["y"]+target["height"]<=g["y"]+g["height"]+1)
                 self.report["component_cases"].append({"story":sid,"properties":props,"name":case})
                 snapshot(case)
                 # Behavior is checked for the declared property combinations,

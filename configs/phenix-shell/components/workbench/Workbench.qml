@@ -19,7 +19,11 @@ PanelWindow {
     property Item sample: null
     property string error: ""
     property int revision: 0
-    property var events: ({clicked:0,confirmed:0,cancelled:0,toggled:0,moved:0})
+    property var events: freshEvents()
+
+    function freshEvents() {
+        return {clicked:0,confirmed:0,cancelled:0,toggled:0,moved:0,navigated:0,modified:0,committed:0,modeRequested:0,toggleRequested:0};
+    }
 
     Component.onCompleted: {
         if (WlrLayershell) WlrLayershell.layer = WlrLayer.Overlay;
@@ -42,7 +46,7 @@ PanelWindow {
         story = next;
         values = requested;
         error = "";
-        events = {clicked:0,confirmed:0,cancelled:0,toggled:0,moved:0};
+        events = freshEvents();
         var component = Qt.createComponent(Qt.resolvedUrl(next.source));
         if (component.status !== Component.Ready) {
             error = component.errorString() || "Component is not ready";
@@ -92,12 +96,24 @@ PanelWindow {
         }
         var stagePoint = stage.mapToItem(surface,0,0);
         var targets = {};
+        function registerTarget(key,item) {
+            if (!item) return;
+            var p = item.mapToItem(surface,0,0);
+            targets[key] = {x:p.x,y:p.y,width:item.width,height:item.height,visible:item.visible,
+                enabled:item.enabled, checked:item.checked, value:item.value, activeFocus:item.activeFocus};
+        }
+        // Stable objectNames are public automation identities. Fixtures may
+        // supply explicit target aliases for composites of multiple widgets.
+        function collectTargets(item) {
+            if (!item) return;
+            if (item.objectName) registerTarget(item.objectName,item);
+            for (var i=0;i<item.children.length;i++) collectTargets(item.children[i]);
+        }
+        collectTargets(sample);
         if (sample && sample.workbenchTargets) {
             Object.keys(sample.workbenchTargets).forEach(function(key) {
                 var item = sample.workbenchTargets[key];
-                if (!item) return;
-                var p = item.mapToItem(surface,0,0);
-                targets[key] = {x:p.x,y:p.y,width:item.width,height:item.height,visible:item.visible};
+                registerTarget(key,item);
             });
         }
         return {testMode:true,ready:!!sample && !error,story:story ? story.id : "",error:error,
@@ -116,6 +132,11 @@ PanelWindow {
         function onConfirmationCancelled() { root.note("cancelled"); }
         function onToggled() { root.note("toggled"); }
         function onMoved() { root.note("moved"); }
+        function onNavigationRequested() { root.note("navigated"); }
+        function onValueModified() { root.note("modified"); }
+        function onValueCommitted() { root.note("committed"); }
+        function onModeRequested() { root.note("modeRequested"); }
+        function onToggleRequested() { root.note("toggleRequested"); }
     }
 
     Item {

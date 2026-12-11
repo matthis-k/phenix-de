@@ -15,7 +15,9 @@ Item {
     property real to: 100
     property real value: 0
     property real stepSize: 1
-    property bool enabled: true
+    readonly property real previewValue: slider.pressed ? slider.value : root.value
+    property real _pendingValue: 0
+    property bool _hasPendingValue: false
 
     signal valueModified(real value)
     signal valueCommitted(real value)
@@ -40,13 +42,11 @@ Item {
             }
 
             Text {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
                 text: root.label
                 color: Config.styling.text1
                 font.pixelSize: 13
-            }
-
-            Item {
-                Layout.fillWidth: true
             }
 
             Text {
@@ -59,6 +59,8 @@ Item {
 
         StyledSlider {
             id: slider
+            objectName: "slider"
+            Accessible.name: root.label
             Layout.fillWidth: true
             enabled: root.enabled
             from: root.from
@@ -70,12 +72,30 @@ Item {
                 property: "value"
                 value: root.value
                 when: !slider.pressed
+                restoreMode: Binding.RestoreNone
             }
 
-            onMoved: root.valueModified(value)
+            onMoved: {
+                const requested = value;
+                root.valueModified(requested);
+                if (pressed) {
+                    root._pendingValue = requested;
+                    root._hasPendingValue = true;
+                } else {
+                    // Keyboard adjustments have no pointer-release event.
+                    root.valueCommitted(requested);
+                }
+            }
             onPressedChanged: {
-                if (!pressed)
-                    root.valueCommitted(value);
+                if (pressed) {
+                    root._pendingValue = value;
+                    root._hasPendingValue = false;
+                } else if (root._hasPendingValue) {
+                    // Capture the drag value, not the rebound service value.
+                    const requested = root._pendingValue;
+                    root._hasPendingValue = false;
+                    root.valueCommitted(requested);
+                }
             }
         }
     }

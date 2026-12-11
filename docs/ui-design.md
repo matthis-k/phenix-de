@@ -169,3 +169,16 @@ The component matrix also checks icon square sizing and visual containment of
 buttons (not just outer geometry). Long button labels elide and expose the full
 label through their tooltip. Scenario failures are accumulated, with failed
 state and screenshots, so one broken interaction cannot hide the others.
+
+### Composite and controlled-widget stories
+
+The workbench can target named children by their stable QML objectName, and
+fixtures can expose named targets through workbenchTargets. Every visible target
+is checked against its parent widget bounds. Composite scenarios verify exact
+request counts, keyboard and pointer parity, disabled inputs, rejected requests,
+and externally changed values. A service-bound control must emit a request,
+not sever or overwrite its observation binding. The switch-row and labeled
+slider fixtures emulate accepting or rejecting service requests without real I/O.
+GraphStory uses the real GraphView, Graph, DataCollector and LegendButton with
+empty, single-sample, flat and varying deterministic datasets. Correlated detail
+states are explicit presets instead of invalid Cartesian combinations.

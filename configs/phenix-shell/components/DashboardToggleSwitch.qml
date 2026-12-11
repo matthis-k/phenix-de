@@ -34,6 +34,8 @@ Switch {
     indicator: Item {
         implicitWidth: root.implicitWidth
         implicitHeight: root.implicitHeight
+        width: root.availableWidth
+        height: root.availableHeight
 
         Rectangle {
             anchors.fill: parent
