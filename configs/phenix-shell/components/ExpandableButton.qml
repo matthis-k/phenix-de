@@ -10,19 +10,21 @@ ActionButton {
     property string iconName: ""
     property string fallbackIconName: iconName
     property color iconColor: Config.styling.text0
-    property bool expanded: hasLabel && (hovered || active)
-    property int compactWidth: parent ? parent.height : 32
+    property bool expanded: hasLabel && (pointerHovered || active)
+    property int compactWidth: 32
     property int expandedWidth: 160
     readonly property bool hasLabel: labelText.length > 0
     readonly property bool expandedWithLabel: hasLabel && (expanded || active)
 
     implicitWidth: expandedWithLabel ? expandedWidth : compactWidth
-    implicitHeight: parent ? parent.height : 32
+    implicitHeight: 32
 
     Animations.ExpandBehavior on implicitWidth {
     }
 
+    accessibleName: labelText || iconName
     contentItem: Item {
+        clip: true
         RowLayout {
             id: contentRow
             spacing: root.hasLabel ? Config.spacing.xxs : 0

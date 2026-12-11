@@ -3,6 +3,7 @@ import QtQml
 import qs.services
 import "../logic/"
 import "../logic/RoutingTree.js" as RoutingTree
+import "../logic/DiscoveryLifecycle.js" as Discovery
 
 Item {
     readonly property var tracer: Logger.scope("launcher.searchSession", { category: "launcher" })
@@ -12,6 +13,7 @@ Item {
     property var controller: null
     property string query: ""
     property var backends: []
+    property var fixtureEnvironment: null
     property var routingTree: null
     property int maxResults: 12
     property bool loading: false
@@ -19,6 +21,11 @@ Item {
     property int asyncGeneration: 0
     property int queryRevision: 0
     property var asyncBackendQueries: ({})
+    readonly property var discoveryProgress: Object.keys(asyncBackendQueries).map(function(key) {
+        var state = asyncBackendQueries[key];
+        if (!state.progress && !state.status) return null;
+        return Object.assign({backendId:key, pending:!!state.pending, status:state.status || ""}, state.progress || {});
+    }).filter(Boolean)
 
     signal resultsClearRequested()
     signal searchStarted(string text, int generation, int revision)
@@ -32,11 +39,19 @@ Item {
         onTriggered: root.startSearch(root.query, root.generation, true)
     }
 
+    Timer {
+        id: streamRefreshTimer
+        interval: 50
+        repeat: false
+        onTriggered: root.startSearch(root.query, root.generation, true)
+    }
+
     function hasUserQuery(text) {
         return String(text || "").trim().length > 0;
     }
 
     function cancelPendingAsyncSearches() {
+        streamRefreshTimer.stop();
         var states = asyncBackendQueries || {};
         for (var key in states) {
             var state = states[key];
@@ -120,6 +135,12 @@ Item {
         }
 
         tracer.info("startSearch", function() { return { text: text, generation: requestGeneration, bump: bumpAsyncGeneration }; });
+        if (root.fixtureEnvironment && !root.fixtureEnvironment.useSearchPolicies) {
+            root.controller.setResults(root.fixtureEnvironment.rows(text), text);
+            loading = false;
+            return;
+        }
+
         var ag = bumpAsyncGeneration ? (root.asyncGeneration += 1) : root.asyncGeneration;
         var revision = root.queryRevision;
         var backendPorts = BackendContract.adaptAll(root.backends || []);
@@ -202,7 +223,9 @@ Item {
         state.ready = "";
         state.backend = backend;
         state.generation = requestGeneration;
-        asyncBackendQueries[key] = state;
+        state.progress = null;
+        state.status = "";
+        asyncBackendQueries = Object.assign({}, asyncBackendQueries, { [key]: state });
         backend.beginAsyncSearch(text);
         refreshLoading();
     }
@@ -213,17 +236,25 @@ Item {
             return;
         }
 
-        tracer.info("receiveAsyncBackendResults", function() { return { key: key, text: text, generation: requestGeneration, updateCount: (update || []).length }; });
-        var state = asyncBackendQueries[key] || {};
-        state.pending = "";
-        state.ready = text;
-        state.backend = backend;
-        state.generation = requestGeneration;
-        asyncBackendQueries[key] = state;
-        backend.finishAsyncSearch(text, update || []);
+        var state = asyncBackendQueries[key];
+        if (!state || state.pending !== text || state.generation !== requestGeneration) return;
+        var event = Discovery.normalize(update);
+        var next = Object.assign({}, state, {
+            progress: Discovery.progress(state.progress, event.progress),
+            status: event.done ? event.status : "running"
+        });
+        if (event.done) {
+            next.pending = "";
+            next.ready = text;
+        }
+        asyncBackendQueries = Object.assign({}, asyncBackendQueries, { [key]: next });
+        var changed = backend.applyAsyncUpdate(text, event);
         refreshLoading();
-        root.asyncGeneration += 1;
-        requestSearch(text, requestGeneration);
+        // Progress does not invalidate matching/ranking. Coalesce data
+        // changes, preserve current generation, and publish before completion.
+        if (changed || event.done) {
+            if (!streamRefreshTimer.running) streamRefreshTimer.start();
+        }
     }
 
     function refreshLoading() {

@@ -34,6 +34,7 @@
           gnused
           iproute2
           networkmanager
+          python3
           quickshell
           systemd
           util-linux
@@ -58,6 +59,7 @@
         "nmcli"
         "notify-send"
         "printf"
+        "python3"
         "quickshell"
         "read-image"
         "setsid"

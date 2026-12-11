@@ -149,20 +149,6 @@ PanelWindow {
         }
     }
 
-    function configureLoadedPage(loader) {
-        if (!loader || !loader.item)
-            return;
-
-        if (loader.item.screenState !== undefined)
-            loader.item.screenState = root.shellScreenState;
-        if (loader.item.tabSwipeTarget !== undefined)
-            loader.item.tabSwipeTarget = root;
-        if (loader.item.modeController !== undefined)
-            loader.item.modeController = root;
-        if (loader.item.globalPresentationMode !== undefined)
-            loader.item.globalPresentationMode = Qt.binding(() => root.presentationMode);
-    }
-
     anchors {
         top: true
         right: true
@@ -199,37 +185,66 @@ PanelWindow {
 
     Component {
         id: overviewPageComponent
-        Overview {}
+        Overview {
+            screenState: root.shellScreenState
+            tabSwipeTarget: root
+            modeController: root
+            globalPresentationMode: root.presentationMode
+        }
     }
 
     Component {
         id: audioPageComponent
-        Audio {}
+        Audio {
+            tabSwipeTarget: root
+            modeController: root
+            globalPresentationMode: root.presentationMode
+        }
     }
 
     Component {
         id: notificationsPageComponent
-        Notifications {}
+        Notifications {
+            tabSwipeTarget: root
+            modeController: root
+            globalPresentationMode: root.presentationMode
+        }
     }
 
     Component {
         id: bluetoothPageComponent
-        Bluetooth {}
+        Bluetooth {
+            tabSwipeTarget: root
+            modeController: root
+            globalPresentationMode: root.presentationMode
+        }
     }
 
     Component {
         id: networkPageComponent
-        Network {}
+        Network {
+            tabSwipeTarget: root
+            modeController: root
+            globalPresentationMode: root.presentationMode
+        }
     }
 
     Component {
         id: energyPageComponent
-        Energy {}
+        Energy {
+            tabSwipeTarget: root
+            modeController: root
+            globalPresentationMode: root.presentationMode
+        }
     }
 
     Component {
         id: statsPageComponent
-        SystemStats {}
+        SystemStats {
+            tabSwipeTarget: root
+            modeController: root
+            globalPresentationMode: root.presentationMode
+        }
     }
 
     Shortcut {
@@ -363,7 +378,6 @@ PanelWindow {
                         readonly property string pageId: modelData
 
                         sourceComponent: root.componentForPage(pageId)
-                        onLoaded: root.configureLoadedPage(pageLoader)
                     }
                 }
             }

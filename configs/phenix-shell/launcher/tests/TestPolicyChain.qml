@@ -19,7 +19,7 @@ import "../logic/DecisionDecider.qml"
 QtObject {
     readonly property var tracer: Logger.scope("test.policyChain", { category: "test" })
 
-    function result(ok, label, detail) {
+    function checkResult(ok, label, detail) {
         return { ok: ok, label: label, detail: detail || "" };
     }
 
@@ -59,7 +59,7 @@ QtObject {
         }, "best-wins");
 
         var ok = result && result.policy === "policy-b" && result.priority === 80;
-        return result(ok, "priority-from-spec", ok ? "Selected policy-b (priority 80)" : "Selected " + (result ? result.policy : "none") + " (priority " + (result ? result.priority : 0) + ")");
+        return checkResult(ok, "priority-from-spec", ok ? "Selected policy-b (priority 80)" : "Selected " + (result ? result.policy : "none") + " (priority " + (result ? result.priority : 0) + ")");
     }
 
     function testPriorityFromResult() {
@@ -71,7 +71,7 @@ QtObject {
         }, "best-wins");
 
         var ok = result && result.priority === 50;
-        return result(ok, "priority-from-result", ok ? "Priority 50 from result" : "Priority " + (result ? result.priority : 0));
+        return checkResult(ok, "priority-from-result", ok ? "Priority 50 from result" : "Priority " + (result ? result.priority : 0));
     }
 
     function testTieBreakFirst() {
@@ -86,7 +86,7 @@ QtObject {
         }, "first-wins");
 
         var ok = result && result.policy === "policy-a";
-        return result(ok, "tie-break-first-wins", ok ? "policy-a selected (first in profile)" : "policy-b selected");
+        return checkResult(ok, "tie-break-first-wins", ok ? "policy-a selected (first in profile)" : "policy-b selected");
     }
 
     function testDeciderHighestPriority() {
@@ -97,7 +97,7 @@ QtObject {
         ];
         var decider = DecisionDecider.reduce("test-kind", votes, { mode: "highest-priority" });
         var ok = decider && decider.selectedPolicy === "policy-b" && decider.priority === 80;
-        return result(ok, "decider-highest-priority", ok ? "policy-b selected (priority 80)" : "Selected " + (decider ? decider.selectedPolicy : "none"));
+        return checkResult(ok, "decider-highest-priority", ok ? "policy-b selected (priority 80)" : "Selected " + (decider ? decider.selectedPolicy : "none"));
     }
 
     function testDeciderCustom() {
@@ -115,7 +115,7 @@ QtObject {
             }
         });
         var ok = decider && decider.selectedPolicy === "policy-a";
-        return result(ok, "decider-custom", ok ? "policy-a selected via custom reducer" : "Selected " + (decider ? decider.selectedPolicy : "none"));
+        return checkResult(ok, "decider-custom", ok ? "policy-a selected via custom reducer" : "Selected " + (decider ? decider.selectedPolicy : "none"));
     }
 
     function testDecisionTracePriority() {
@@ -128,7 +128,7 @@ QtObject {
         var trace = ctx._policyTrace["test-node"];
         var ok = trace && trace.expand && trace.expand.evaluated.length === 1 && trace.expand.evaluated[0].priority === 75;
         var actual = trace && trace.expand ? trace.expand.evaluated[0].priority : 0;
-        return result(ok, "trace-priority", ok ? "Priority 75 preserved in trace" : "Got priority " + actual);
+        return checkResult(ok, "trace-priority", ok ? "Priority 75 preserved in trace" : "Got priority " + actual);
     }
 
     function testNormalizeReasons() {
@@ -137,7 +137,7 @@ QtObject {
             reasons: [{ code: "test", text: "test reason" }]
         }, null);
         var ok = r && r.reasons && r.reasons.length === 1 && r.reasons[0].code === "test";
-        return result(ok, "normalize-reasons-array", ok ? "Reasons array preserved" : "Got " + (r ? JSON.stringify(r.reasons) : "null"));
+        return checkResult(ok, "normalize-reasons-array", ok ? "Reasons array preserved" : "Got " + (r ? JSON.stringify(r.reasons) : "null"));
     }
 
     function testNormalizeDecisionField() {
@@ -145,7 +145,7 @@ QtObject {
             decision: { expand: true, maxChildren: 8 }
         }, { name: "expand-on-trailing-space", kind: "expand" });
         var ok = r && r.decision && r.decision.expand === true && r.decision.maxChildren === 8 && r.policy === "expand-on-trailing-space";
-        return result(ok, "normalize-decision-field", ok ? "Decision field extracted, policy attached" : "Got " + (r ? JSON.stringify(r) : "null"));
+        return checkResult(ok, "normalize-decision-field", ok ? "Decision field extracted, policy attached" : "Got " + (r ? JSON.stringify(r) : "null"));
     }
 
     function testDeciderForStructural() {
@@ -157,7 +157,7 @@ QtObject {
         ];
         var reduced = DecisionDecider.reduce("expand", votes, { mode: "highest-priority", tieBreak: "first" });
         var ok = reduced && reduced.selectedPolicy === "implicit-direct-expand" && reduced.priority === 100 && reduced.decision.includeAllChildren === true;
-        return result(ok, "decider-for-structural", ok ? "Direct expand wins via highest-priority (100 > 0)" : "Selected " + (reduced ? reduced.selectedPolicy : "none") + " at priority " + (reduced ? reduced.priority : 0));
+        return checkResult(ok, "decider-for-structural", ok ? "Direct expand wins via highest-priority (100 > 0)" : "Selected " + (reduced ? reduced.selectedPolicy : "none") + " at priority " + (reduced ? reduced.priority : 0));
     }
 
     function testBestWinsNumeric() {
@@ -168,7 +168,7 @@ QtObject {
         ];
         var reduced = DecisionDecider.reduce("boost", votes, { mode: "best-wins", tieBreak: "first" });
         var ok = reduced && reduced.selectedPolicy === "policy-b" && reduced.decision === 0.8;
-        return result(ok, "best-wins-numeric", ok ? "policy-b wins (0.8 > 0.5 at same priority)" : "Selected " + (reduced ? reduced.selectedPolicy : "none"));
+        return checkResult(ok, "best-wins-numeric", ok ? "policy-b wins (0.8 > 0.5 at same priority)" : "Selected " + (reduced ? reduced.selectedPolicy : "none"));
     }
 
     function testBestWinsStructural() {
@@ -180,7 +180,7 @@ QtObject {
         var reduced = DecisionDecider.reduce("expand", votes, { mode: "best-wins", tieBreak: "first" });
         // best-wins with non-numeric decision should fall back to priority comparison
         var ok = reduced && reduced.selectedPolicy === "expand-b" && reduced.priority === 80;
-        return result(ok, "best-wins-structural", ok ? "expand-b wins via higher priority fallback" : "Selected " + (reduced ? reduced.selectedPolicy : "none"));
+        return checkResult(ok, "best-wins-structural", ok ? "expand-b wins via higher priority fallback" : "Selected " + (reduced ? reduced.selectedPolicy : "none"));
     }
 
     function testTraceAggregate() {
@@ -209,7 +209,7 @@ QtObject {
         var aggregateResult = trace && trace.expand && trace.expand.aggregate && trace.expand.aggregate.result;
         var aggregateHasPriority = aggregateResult && aggregateResult.priority === 50;
         var ok = hasEvaluated && hasAggregate && hasFinal && aggregateHasPriority;
-        return result(ok, "trace-aggregate", ok ? "Trace has evaluated (" + (trace.expand.evaluated.length) + "), aggregate (" + (trace.expand.aggregate.strategy) + "), and final" : "evaluated=" + hasEvaluated + " aggregate=" + hasAggregate + " final=" + hasFinal);
+        return checkResult(ok, "trace-aggregate", ok ? "Trace has evaluated (" + (trace.expand.evaluated.length) + "), aggregate (" + (trace.expand.aggregate.strategy) + "), and final" : "evaluated=" + hasEvaluated + " aggregate=" + hasAggregate + " final=" + hasFinal);
     }
 
     function testNoTraceOverwrite() {
@@ -226,7 +226,7 @@ QtObject {
         var trace = ctx._policyTrace["no-overwrite"];
         var evaluatedCount = trace && trace.expand && trace.expand.evaluated.length;
         var ok = evaluatedCount === 1;
-        return result(ok, "no-trace-overwrite", ok ? "Evaluated entries preserved after aggregate+final (" + evaluatedCount + ")" : "Evaluated count changed: " + evaluatedCount);
+        return checkResult(ok, "no-trace-overwrite", ok ? "Evaluated entries preserved after aggregate+final (" + evaluatedCount + ")" : "Evaluated count changed: " + evaluatedCount);
     }
 
     function testPriorityChangesDecision() {
@@ -248,7 +248,7 @@ QtObject {
         var swappedSelected = swapped && swapped.selectedPolicy;
 
         var ok = defaultSelected !== swappedSelected && swappedSelected === "expand-limited";
-        return result(ok, "priority-changes-decision", ok ? "Priority changes selection: " + defaultSelected + " -> " + swappedSelected : "Same selection: " + defaultSelected + " / " + swappedSelected);
+        return checkResult(ok, "priority-changes-decision", ok ? "Priority changes selection: " + defaultSelected + " -> " + swappedSelected : "Same selection: " + defaultSelected + " / " + swappedSelected);
     }
 
     function testAccumulateVotesPreservesMetadata() {
@@ -271,7 +271,7 @@ QtObject {
             && votes[0].decision.retain === true
             && votes[1].policy === "retain-always"
             && votes[1].decision.retain === true;
-        return result(ok, "accumulate-votes-preserves-metadata", ok ? "Votes preserve policy, priority, decision" : "Got " + (votes ? votes.length : 0) + " votes: " + JSON.stringify(votes));
+        return checkResult(ok, "accumulate-votes-preserves-metadata", ok ? "Votes preserve policy, priority, decision" : "Got " + (votes ? votes.length : 0) + " votes: " + JSON.stringify(votes));
     }
 
     function testStructuralPolicyPriority() {
@@ -282,7 +282,7 @@ QtObject {
         ];
         var reduced = DecisionDecider.reduce("retainParent", votes, { mode: "highest-priority", tieBreak: "first" });
         var ok = reduced && reduced.selectedPolicy === "retain-parent-when" && reduced.priority === 80 && reduced.decision.retain === true;
-        return result(ok, "structural-policy-priority", ok ? "retain-parent-when wins (80 > 30)" : "Selected " + (reduced ? reduced.selectedPolicy : "none") + " at priority " + (reduced ? reduced.priority : 0));
+        return checkResult(ok, "structural-policy-priority", ok ? "retain-parent-when wins (80 > 30)" : "Selected " + (reduced ? reduced.selectedPolicy : "none") + " at priority " + (reduced ? reduced.priority : 0));
     }
 
     function testBestWinsNonNumeric() {
@@ -298,7 +298,7 @@ QtObject {
 
         // Same priority, first should win (no object comparison crash or unpredictable selection)
         var ok = result && result.policy === "policy-a";
-        return result(ok, "best-wins-non-numeric", ok ? "policy-a wins (first at tie)" : "Selected " + (result ? result.policy : "none"));
+        return checkResult(ok, "best-wins-non-numeric", ok ? "policy-a wins (first at tie)" : "Selected " + (result ? result.policy : "none"));
     }
 
     function testTiePreservesFirst() {
@@ -309,6 +309,6 @@ QtObject {
         ];
         var reduced = DecisionDecider.reduce("expand", votes, { mode: "highest-priority", tieBreak: "first" });
         var ok = reduced && reduced.selectedPolicy === "expand-a";
-        return result(ok, "tie-preserves-first", ok ? "expand-a wins (first at tie)" : "Selected " + (reduced ? reduced.selectedPolicy : "none"));
+        return checkResult(ok, "tie-preserves-first", ok ? "expand-a wins (first at tie)" : "Selected " + (reduced ? reduced.selectedPolicy : "none"));
     }
 }

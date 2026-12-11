@@ -18,7 +18,7 @@ Singleton {
             return null;
 
         var query = ctx && ctx.query;
-        if (!query || query.isEmpty || query.lastTokenEmpty)
+        if (!query || query.isEmpty || ScopeContinuation.forEvaluation(ev, ctx).mode === "explore")
             return null;
 
         var config = configFor(node);
@@ -41,9 +41,19 @@ Singleton {
                 ? actionOnlyProjection(ev, "explicit action intent remains on the configured slot")
                 : null;
 
-        var parentMatched = !!(ev.ownVisible || Number(ev.ownScore || 0) >= Number(config.minParentScore === undefined ? 0.05 : config.minParentScore));
-        if (config.requireParentMatch !== false && !parentMatched)
-            return rejectedProjection(ev, config, passed, "parent intent did not match");
+        // Owner-token claims precede full-query coverage penalties. A query
+        // like "Aurora New Window" covers only one of three tokens on the app,
+        // but the remaining two belong to its action, not to the app title.
+        var consumed = ev.tokenFlow && ev.tokenFlow.consumed || [];
+        var ownerClaimed = consumed.some(function(claim) {
+            return claim.mode === "hard" && ["label", "alias", "keyword"].indexOf(claim.field) >= 0;
+        });
+        if (config.requireParentMatch !== false && !ownerClaimed) {
+            // No owner intent: let structural child matching/takeover run.
+            // A fuzzy owner match is also a normal lexical result, not a
+            // rejected child projection. Never hide a matching child here.
+            return null;
+        }
 
         var subjectIndexes = [];
         for (var pi = 0; pi < passed.length; pi += 1) {
@@ -96,6 +106,17 @@ Singleton {
             return rejectedProjection(ev, config, passed, "no single child covered the subject intent");
 
         var best = candidates[0];
+        var ambiguous = candidates.filter(function(candidate) {
+            return candidate.coverage === best.coverage && best.score - candidate.score <= 0.02;
+        });
+        if (ambiguous.length > 1) {
+            return {
+                configured: true, active: false, ambiguous: true,
+                childIds: ambiguous.map(function(candidate) { return candidate.ev.node.id; }),
+                proxyScore: best.score,
+                reason: "multiple equally supported child intents; retain a filtered group"
+            };
+        }
         var proxyScore = Math.max(Number(ev.ownScore || 0), best.score);
         tracer.trace("subjectSelected", function() {
             return {

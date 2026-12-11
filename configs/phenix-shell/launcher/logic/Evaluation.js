@@ -553,7 +553,8 @@ function build(query, pipelineOutput, ctx) {
                 return { index: i, text: t.raw || "", normalized: t.normalized || "" };
             }),
             isEmpty: query ? !!query.isEmpty : true,
-            lastTokenEmpty: query ? !!query.lastTokenEmpty : false,
+            parts: query && query.parts || [],
+            intent: query && query.intent || null,
             directive: {
                 active: !!directive.active,
                 prefix: directive.prefix || "",

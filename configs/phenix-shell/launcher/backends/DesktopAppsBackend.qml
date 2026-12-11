@@ -39,8 +39,8 @@ ModelTreeBackendBase {
         return data.map(function(f) { return {
             id: f.desktopName || (f.name ? f.name.toLowerCase().replace(/[\s-]/g, "_") + ".desktop" : "unknown.desktop"),
             name: f.name || f.id || "",
-            genericName: null,
-            comment: null,
+            genericName: f.genericName || null,
+            comment: f.comment || null,
             icon: f.icon || "application-x-executable",
             actions: f.actions || [],
             noDisplay: false,
@@ -81,7 +81,9 @@ ModelTreeBackendBase {
             subtitle: qsTr("%1 apps").arg(children.length),
             icon: "application-x-executable",
             result: false,
-            behavior: { visualRoot: true },
+            // The namespace lists independent apps, not competing actions
+            // belonging to one app. Search across it without a takeover.
+            behavior: { visualRoot: true, collectionRoot: true },
             evaluationProfile: visualRootProfile(),
             children: children
         }];

@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import qs.services
 import qs.services as Services
 import qs.components
+import "../../components/MetricPresentation.js" as Metrics
 
 DashboardPage {
     id: root
@@ -69,31 +70,6 @@ DashboardPage {
         partitions: Services.Stats.diskPartitions
     }
 
-    function percentColor(percent, normalColor, warningThreshold, criticalThreshold) {
-        const value = Number(percent || 0);
-        const warning = Number(warningThreshold !== undefined ? warningThreshold : 75);
-        const critical = Number(criticalThreshold !== undefined ? criticalThreshold : 90);
-        if (value >= critical)
-            return Config.styling.critical;
-        if (value >= warning)
-            return Config.styling.warning;
-        return normalColor;
-    }
-
-    function observationColor(observation, normalColor) {
-        switch (observation.severity) {
-        case DashboardObservation.Critical:
-            return Config.styling.critical;
-        case DashboardObservation.Warning:
-            return Config.styling.warning;
-        case DashboardObservation.Notice:
-            return Config.styling.primaryAccent;
-        case DashboardObservation.Normal:
-        default:
-            return normalColor;
-        }
-    }
-
     function cpuGraphSeries() {
         const _ = Services.Stats.graphRevision;
         return Services.Stats.calculateCpuGraphSeries().map(series => Object.assign({}, series, {
@@ -122,23 +98,14 @@ DashboardPage {
         }));
     }
 
-    function metricSectionRank(key) {
+    readonly property var sectionRanks: {
         const sections = [
             { key: "cpu", order: 0, shown: true, exceptional: cpuObservation.exceptional, priority: cpuObservation.priority },
             { key: "memory", order: 1, shown: true, exceptional: memoryObservation.exceptional, priority: memoryObservation.priority },
             { key: "gpu", order: 2, shown: gpuObservation.shown, exceptional: gpuObservation.exceptional, priority: gpuObservation.priority },
             { key: "storage", order: 3, shown: storageObservation.shown, exceptional: storageObservation.exceptional, priority: storageObservation.priority }
         ];
-        sections.sort(function(left, right) {
-            if (left.shown !== right.shown)
-                return left.shown ? -1 : 1;
-            if (left.exceptional !== right.exceptional)
-                return left.exceptional ? -1 : 1;
-            if (left.exceptional && right.priority !== left.priority)
-                return right.priority - left.priority;
-            return left.order - right.order;
-        });
-        return sections.findIndex(section => section.key === key);
+        return Metrics.sectionRanks(sections);
     }
 
     GridLayout {
@@ -157,22 +124,22 @@ DashboardPage {
                     ? qsTr("%1 hot core(s) promoted").arg(cpuObservation.promotedRows.length)
                     : qsTr("Current aggregate load"))
             iconName: "utilities-system-monitor-symbolic"
-            iconColor: root.observationColor(cpuObservation, Config.colors.blue)
+            iconColor: Metrics.color(cpuObservation.severity, Config.colors.blue, Config.styling)
             titleColor: cpuObservation.promoted ? iconColor : Config.styling.text0
             subtitleColor: cpuObservation.promoted ? iconColor : Config.styling.text2
             subtitleBold: cpuObservation.promoted
             summary: Component {
-                HeaderMetric {
+                DashboardHeaderMetric {
                     label: qsTr("AVG")
                     value: Services.Stats.cpuPercent
-                    metricColor: root.observationColor(cpuObservation, Config.colors.blue)
+                    metricColor: Metrics.color(cpuObservation.severity, Config.colors.blue, Config.styling)
                 }
             }
             overviewDelegate: null
             promotedDelegate: Component { CpuPromoted {} }
             detailedDelegate: Component { CpuTelemetry {} }
             Layout.fillWidth: true
-            Layout.row: root.metricSectionRank("cpu")
+            Layout.row: root.sectionRanks.cpu
         }
 
         AdaptiveDashboardSection {
@@ -185,7 +152,7 @@ DashboardPage {
                     ? memoryObservation.promotionReason
                     : qsTr("Current RAM pressure"))
             iconName: "computer-symbolic"
-            iconColor: root.observationColor(memoryObservation, root.ramColor)
+            iconColor: Metrics.color(memoryObservation.severity, root.ramColor, Config.styling)
             titleColor: memoryObservation.promoted ? iconColor : Config.styling.text0
             subtitleColor: memoryObservation.promoted ? iconColor : Config.styling.text2
             subtitleBold: memoryObservation.promoted
@@ -193,17 +160,17 @@ DashboardPage {
                 RowLayout {
                     spacing: Config.spacing.xs
 
-                    HeaderMetric {
+                    DashboardHeaderMetric {
                         label: qsTr("RAM")
                         value: Services.Stats.memoryPercent
-                        metricColor: root.percentColor(Services.Stats.memoryPercent, root.ramColor, 85, 90)
+                        metricColor: Metrics.percentColor(Services.Stats.memoryPercent, root.ramColor, 85, 90, Config.styling)
                     }
 
-                    HeaderMetric {
+                    DashboardHeaderMetric {
                         visible: Services.Stats.swapTotalMiB > 0 && Services.Stats.swapPercent > 0
                         label: qsTr("SWAP")
                         value: Services.Stats.swapPercent
-                        metricColor: root.percentColor(Services.Stats.swapPercent, root.swapColor, 85, 90)
+                        metricColor: Metrics.percentColor(Services.Stats.swapPercent, root.swapColor, 85, 90, Config.styling)
                     }
                 }
             }
@@ -211,7 +178,7 @@ DashboardPage {
             promotedDelegate: Component { MemoryPromoted {} }
             detailedDelegate: Component { MemoryTelemetry {} }
             Layout.fillWidth: true
-            Layout.row: root.metricSectionRank("memory")
+            Layout.row: root.sectionRanks.memory
         }
 
         AdaptiveDashboardSection {
@@ -225,7 +192,7 @@ DashboardPage {
                     ? gpuObservation.promotionReason
                     : qsTr("Current GPU pressure"))
             iconName: "video-display-symbolic"
-            iconColor: root.observationColor(gpuObservation, root.gpuUsageColor)
+            iconColor: Metrics.color(gpuObservation.severity, root.gpuUsageColor, Config.styling)
             titleColor: gpuObservation.promoted ? iconColor : Config.styling.text0
             subtitleColor: gpuObservation.promoted ? iconColor : Config.styling.text2
             subtitleBold: gpuObservation.promoted
@@ -233,16 +200,16 @@ DashboardPage {
                 RowLayout {
                     spacing: Config.spacing.xs
 
-                    HeaderMetric {
+                    DashboardHeaderMetric {
                         label: qsTr("GPU")
                         value: Services.Stats.gpuUtilPercent
-                        metricColor: root.percentColor(Services.Stats.gpuUtilPercent, root.gpuUsageColor, 85, 90)
+                        metricColor: Metrics.percentColor(Services.Stats.gpuUtilPercent, root.gpuUsageColor, 85, 90, Config.styling)
                     }
 
-                    HeaderMetric {
+                    DashboardHeaderMetric {
                         label: qsTr("VRAM")
                         value: Services.Stats.gpuVramPercent
-                        metricColor: root.percentColor(Services.Stats.gpuVramPercent, root.gpuVramColor, 85, 90)
+                        metricColor: Metrics.percentColor(Services.Stats.gpuVramPercent, root.gpuVramColor, 85, 90, Config.styling)
                     }
                 }
             }
@@ -250,7 +217,7 @@ DashboardPage {
             promotedDelegate: Component { GpuPromoted {} }
             detailedDelegate: Component { GpuTelemetry {} }
             Layout.fillWidth: true
-            Layout.row: root.metricSectionRank("gpu")
+            Layout.row: root.sectionRanks.gpu
         }
 
         AdaptiveDashboardSection {
@@ -263,15 +230,15 @@ DashboardPage {
                     ? storageObservation.promotionReason
                     : qsTr("Current root filesystem usage"))
             iconName: "drive-harddisk-symbolic"
-            iconColor: root.observationColor(storageObservation, Config.colors.peach)
+            iconColor: Metrics.color(storageObservation.severity, Config.colors.peach, Config.styling)
             titleColor: storageObservation.promoted ? iconColor : Config.styling.text0
             subtitleColor: storageObservation.promoted ? iconColor : Config.styling.text2
             subtitleBold: storageObservation.promoted
             summary: Component {
-                HeaderMetric {
+                DashboardHeaderMetric {
                     label: "/"
                     value: Services.Stats.rootDiskPercent
-                    metricColor: root.percentColor(Services.Stats.rootDiskPercent, Config.colors.peach, 75, 90)
+                    metricColor: Metrics.percentColor(Services.Stats.rootDiskPercent, Config.colors.peach, 75, 90, Config.styling)
                 }
             }
             overviewDelegate: null
@@ -282,7 +249,7 @@ DashboardPage {
                 StorageOverview { rows: storageObservation.visibleRows }
             }
             Layout.fillWidth: true
-            Layout.row: root.metricSectionRank("storage")
+            Layout.row: root.sectionRanks.storage
         }
     }
 
@@ -315,19 +282,8 @@ DashboardPage {
         }
     }
 
-    component MetricGrid: GridLayout {
-        Layout.fillWidth: true
-        Layout.leftMargin: Config.spacing.xs
-        Layout.rightMargin: Config.spacing.xs
-        Layout.topMargin: Config.spacing.xs
-        Layout.bottomMargin: Config.spacing.xs
-        columns: Math.max(1, Math.floor((width + columnSpacing) / (108 + columnSpacing)))
-        columnSpacing: Config.spacing.xs
-        rowSpacing: Config.spacing.xs
-        uniformCellWidths: true
-    }
 
-    component CpuPromoted: MetricGrid {
+    component CpuPromoted: DashboardMetricGrid {
         Repeater {
             model: cpuObservation.promotedRows
 
@@ -346,13 +302,13 @@ DashboardPage {
         }
     }
 
-    component MemoryPromoted: MetricGrid {
+    component MemoryPromoted: DashboardMetricGrid {
         RadialMetric {
             Layout.fillWidth: true
             label: qsTr("RAM")
             iconName: "computer-symbolic"
             percent: Services.Stats.memoryPercent
-            accentColor: root.percentColor(percent, root.ramColor, 85, 90)
+            accentColor: Metrics.percentColor(percent, root.ramColor, 85, 90, Config.styling)
             detail: `${Services.Stats.memoryUsedMiB}/${Services.Stats.memoryTotalMiB} MiB`
             emphasized: true
         }
@@ -363,19 +319,19 @@ DashboardPage {
             label: qsTr("Swap")
             iconName: "drive-harddisk-symbolic"
             percent: Services.Stats.swapPercent
-            accentColor: root.percentColor(percent, root.swapColor, 85, 90)
+            accentColor: Metrics.percentColor(percent, root.swapColor, 85, 90, Config.styling)
             detail: `${Services.Stats.swapUsedMiB}/${Services.Stats.swapTotalMiB} MiB`
             emphasized: true
         }
     }
 
-    component GpuPromoted: MetricGrid {
+    component GpuPromoted: DashboardMetricGrid {
         RadialMetric {
             Layout.fillWidth: true
             label: qsTr("Compute")
             iconName: "video-display-symbolic"
             percent: Services.Stats.gpuUtilPercent
-            accentColor: root.percentColor(percent, root.gpuUsageColor, 85, 90)
+            accentColor: Metrics.percentColor(percent, root.gpuUsageColor, 85, 90, Config.styling)
             detail: Services.Stats.gpuName
             emphasized: true
         }
@@ -385,13 +341,13 @@ DashboardPage {
             label: qsTr("VRAM")
             iconName: "video-display-symbolic"
             percent: Services.Stats.gpuVramPercent
-            accentColor: root.percentColor(percent, root.gpuVramColor, 85, 90)
+            accentColor: Metrics.percentColor(percent, root.gpuVramColor, 85, 90, Config.styling)
             detail: `${Services.Stats.gpuVramUsedMiB}/${Services.Stats.gpuVramTotalMiB} MiB`
             emphasized: true
         }
     }
 
-    component StorageOverview: MetricGrid {
+    component StorageOverview: DashboardMetricGrid {
         id: storageGrid
         required property var rows
 
@@ -404,7 +360,7 @@ DashboardPage {
                 label: modelData.mount || modelData.device || qsTr("Filesystem")
                 iconName: "drive-harddisk-symbolic"
                 percent: Number(modelData.percent || 0)
-                accentColor: root.percentColor(percent, Config.colors.peach, 75, 90)
+                accentColor: Metrics.percentColor(percent, Config.colors.peach, 75, 90, Config.styling)
                 detail: `${modelData.usedGiB || 0}/${modelData.totalGiB || 0} GiB`
                 emphasized: true
             }
@@ -565,22 +521,22 @@ DashboardPage {
             Layout.minimumHeight: 160
         }
 
-        StatTableRow {
+        DashboardStatRow {
             label: qsTr("RAM")
             valueText: `${Services.Stats.memoryUsedMiB} / ${Services.Stats.memoryTotalMiB} MiB`
             percent: Services.Stats.memoryPercent
             rowColor: root.ramColor
-            percentColor: root.percentColor(percent, root.ramColor, 85, 90)
+            percentColor: Metrics.percentColor(percent, root.ramColor, 85, 90, Config.styling)
         }
 
-        StatTableRow {
+        DashboardStatRow {
             label: qsTr("Swap")
             valueText: Services.Stats.swapTotalMiB > 0
                 ? `${Services.Stats.swapUsedMiB} / ${Services.Stats.swapTotalMiB} MiB`
                 : qsTr("Disabled")
             percent: Services.Stats.swapTotalMiB > 0 ? Services.Stats.swapPercent : -1
             rowColor: root.swapColor
-            percentColor: root.percentColor(percent, root.swapColor, 85, 90)
+            percentColor: Metrics.percentColor(percent, root.swapColor, 85, 90, Config.styling)
         }
     }
 
@@ -611,102 +567,22 @@ DashboardPage {
             Layout.minimumHeight: 180
         }
 
-        StatTableRow {
+        DashboardStatRow {
             label: qsTr("Compute")
             valueText: `${Math.round(Services.Stats.gpuUtilPercent)}%`
             percent: Services.Stats.gpuUtilPercent
             rowColor: root.gpuUsageColor
-            percentColor: root.percentColor(percent, root.gpuUsageColor, 85, 90)
+            percentColor: Metrics.percentColor(percent, root.gpuUsageColor, 85, 90, Config.styling)
         }
 
-        StatTableRow {
+        DashboardStatRow {
             label: qsTr("VRAM")
             valueText: `${Services.Stats.gpuVramUsedMiB} / ${Services.Stats.gpuVramTotalMiB} MiB`
             percent: Services.Stats.gpuVramPercent
             rowColor: root.gpuVramColor
-            percentColor: root.percentColor(percent, root.gpuVramColor, 85, 90)
+            percentColor: Metrics.percentColor(percent, root.gpuVramColor, 85, 90, Config.styling)
         }
     }
 
-    component StatTableRow: RowLayout {
-        Layout.fillWidth: true
-        spacing: Config.spacing.xs
 
-        property string label: ""
-        property string valueText: ""
-        property real percent: 0
-        property color rowColor: Config.styling.text0
-        property color percentColor: Config.styling.text0
-        readonly property bool important: percent >= 75
-
-        Text {
-            Layout.fillWidth: true
-            text: parent.label
-            color: parent.important ? parent.percentColor : parent.rowColor
-            font.pixelSize: 13
-            font.bold: parent.important
-            elide: Text.ElideRight
-        }
-
-        Text {
-            Layout.preferredWidth: 150
-            horizontalAlignment: Text.AlignRight
-            text: parent.valueText
-            color: parent.rowColor
-            font.pixelSize: 13
-            font.bold: parent.important
-            font.family: "monospace"
-        }
-
-        Text {
-            Layout.preferredWidth: 48
-            horizontalAlignment: Text.AlignRight
-            text: parent.percent >= 0 ? `${Math.round(parent.percent)}%` : "-"
-            color: parent.percentColor
-            font.pixelSize: 13
-            font.bold: true
-        }
-    }
-
-    component HeaderMetric: RowLayout {
-        id: headerMetric
-
-        property string label: ""
-        property real value: 0
-        property color metricColor: Config.styling.text0
-
-        spacing: Config.spacing.xxs
-        Layout.minimumHeight: 38
-
-        Text {
-            text: headerMetric.label
-            color: headerMetric.metricColor
-            font.pixelSize: 11
-            font.bold: true
-        }
-
-        Item {
-            Layout.preferredWidth: 38
-            Layout.preferredHeight: 38
-
-            UsageArc {
-                anchors.fill: parent
-                percent: headerMetric.value
-                accentColor: headerMetric.metricColor
-                trackColor: Config.colorWithOpacity(headerMetric.metricColor, 0.2)
-                strokeWidth: 5
-            }
-
-            Text {
-                anchors.fill: parent
-                text: `${Math.round(headerMetric.value)}%`
-                color: headerMetric.metricColor
-                font.pixelSize: 9
-                font.bold: true
-                font.family: "monospace"
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
-        }
-    }
 }

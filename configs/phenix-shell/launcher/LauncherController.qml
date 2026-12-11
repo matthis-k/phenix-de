@@ -17,13 +17,16 @@ Item {
     }
 
     property var policyResolver: defaultPolicyResolver
+    property var queryIntentPolicies: ["boundary-continuation"]
     property alias query: searchSession.query
     property var backends: []
+    property var fixtureEnvironment: null
     property alias results: navigation.results
     property var routingTree: RoutingTree.makeTree()
     property alias selectedIndex: navigation.selectedIndex
     property alias selectedActionIndex: navigation.selectedActionIndex
     property alias loading: searchSession.loading
+    readonly property var discoveryProgress: searchSession.discoveryProgress
     property alias generation: searchSession.generation
     property alias _asyncGen: searchSession.asyncGeneration
     property alias queryRevision: searchSession.queryRevision
@@ -58,6 +61,7 @@ Item {
     property alias resultView: navigation.resultView
     property alias activeNodeKey: navigation.activeNodeKey
 
+    signal inputFocusRequested()
     signal queryReplacementRequested(string text)
     signal queryUpdateRequested(string text)
     signal resetRequested()
@@ -79,6 +83,7 @@ Item {
         id: searchSession
         controller: root
         backends: root.backends
+        fixtureEnvironment: root.fixtureEnvironment
         routingTree: root.routingTree
         maxResults: root.maxResults
 
@@ -129,6 +134,8 @@ Item {
     P.ScoreBeatsParentPolicy {}
     P.ExpandOnTrailingSpace {}
     P.TokenFlowPolicies {}
+    P.ContinuationPolicies {}
+    P.DiscoveryEvidencePolicy {}
     P.TakeoverPolicies {}
     P.ExpandRetainPolicies {}
     P.RiskGatePolicy {}
@@ -232,6 +239,7 @@ Item {
     function searchOptions() {
         return {
             policyResolver: root.policyResolver,
+            queryIntentPolicies: root.queryIntentPolicies,
             routingTree: root.routingTree,
             visibilityThreshold: visibilityThreshold,
             includePath: includePath,

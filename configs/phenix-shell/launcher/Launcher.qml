@@ -19,6 +19,8 @@ PanelWindow {
 
     property alias query: controller.query
     property var shellScreenState: null
+    // Only the isolated test entrypoint injects a fixture environment.
+    property var fixtureEnvironment: null
     property string backendSet: "all"
     property var backendSets: ({
         "all": [backendsBackend, desktopActionsBackend, calculatorBackend, desktopBackend, filesBackend, webBackend, workerTestBackend],
@@ -31,6 +33,10 @@ PanelWindow {
     property bool showSubtitles: true
     property bool showActionHint: true
     property bool showEvidence: false
+    property string layoutPreset: Config.behaviour.launcherLayout
+    readonly property string effectiveLayout: layoutPreset === "bottom" ? "bottom"
+        : layoutPreset === "split" && root.width >= 760 ? "split" : "top"
+    readonly property real launcherEdgeMargin: Math.max(Config.spacing.xxl, root.height * 0.16)
     property int maxResultsPerBackend: 5
     property int visibleResultRows: 12
     property int rowHeight: 56
@@ -64,7 +70,7 @@ PanelWindow {
             });
         else
             launcherRevealed = true;
-        focusGrab.active = true;
+        focusGrab.active = !root.fixtureEnvironment;
         input.forceActiveFocus();
     }
 
@@ -407,11 +413,14 @@ PanelWindow {
             visible: root.visible,
             closing: root.closing,
             revealed: root.launcherRevealed,
+            requestedLayout: root.layoutPreset,
+            effectiveLayout: root.effectiveLayout,
             query: controller.query || "",
             inputText: input.text || "",
             generation: controller.generation,
             queryRevision: controller.queryRevision,
             loading: controller.loading,
+            discoveryProgress: controller.discoveryProgress,
             modelBusy: controller.loading || (
                 (controller.query || "") !== "" &&
                 (controller.resultsQuery || "") !== (controller.query || "")
@@ -482,7 +491,13 @@ PanelWindow {
                 expanded: isExpanded,
                 visible: row.ownVisible !== false,
                 breadcrumbText: row.breadcrumbText || null,
-                defaultAction: row.defaultAction ? (typeof row.defaultAction === "string" ? row.defaultAction : (row.defaultAction.id || null)) : null
+                defaultAction: row.defaultAction ? (typeof row.defaultAction === "string" ? row.defaultAction : (row.defaultAction.id || null)) : null,
+                nodeId: row.nodeId || "",
+                score: row.score === undefined ? null : row.score,
+                ownScore: row.ownScore === undefined ? null : row.ownScore,
+                owner: row.semantics && row.semantics.action || null,
+                projection: row.projection || null,
+                actionPayload: row.actions ? (row.actions.find(a => a.default) || {}).payload || null : null
             };
         }
 
@@ -504,7 +519,13 @@ PanelWindow {
                 expanded: false,
                 visible: r.ownVisible !== false,
                 breadcrumbText: r.breadcrumbText || null,
-                defaultAction: r.defaultAction ? (typeof r.defaultAction === "string" ? r.defaultAction : (r.defaultAction.id || null)) : null
+                defaultAction: r.defaultAction ? (typeof r.defaultAction === "string" ? r.defaultAction : (r.defaultAction.id || null)) : null,
+                nodeId: r.nodeId || "",
+                score: r.score === undefined ? null : r.score,
+                ownScore: r.ownScore === undefined ? null : r.ownScore,
+                owner: r.semantics && r.semantics.action || null,
+                projection: r.projection || null,
+                actionPayload: r.actions ? (r.actions.find(a => a.default) || {}).payload || null : null
             };
         }
 
@@ -577,6 +598,16 @@ PanelWindow {
                 else
                     root.open(payload.openArg);
                 result = { visible: root.visible, closing: root.closing };
+                break;
+
+            case "setLayout":
+                if (!["top","bottom","split"].includes(payload.preset))
+                    return root.interactionError(action,before,"invalid_layout","Expected top, bottom or split",includeVisual);
+                if (root.fixtureEnvironment)
+                    root.layoutPreset = payload.preset;
+                else
+                    Config.behaviour.launcherLayout = payload.preset;
+                result = {requested:root.layoutPreset,effective:root.effectiveLayout};
                 break;
 
             case "setQuery":
@@ -729,10 +760,13 @@ PanelWindow {
 
     function visualMetrics() {
         const items = [];
+        const controls = [];
         if (resultsList) {
             for (let i = 0; i < transitionCoordinator.model.count; i += 1) {
                 const row = transitionCoordinator.model.get(i);
-                const delegate = resultsList.itemAtIndex(row.rank);
+                const delegate = resultsList.itemForKey(row.key, true);
+                if (delegate && delegate.phase !== "leaving" && delegate.item && typeof delegate.item.controlMetrics === "function")
+                    controls.push(...delegate.item.controlMetrics());
                 items.push({
                     modelIndex: i,
                     key: row.key,
@@ -753,9 +787,11 @@ PanelWindow {
             }
         }
 
-        const cardGeom = card ? { x: card.x, y: card.y, width: card.width, height: card.height } : {};
-        const inputGeom = input ? { x: input.x, y: input.y, width: input.width, height: input.height } : {};
-        const frameGeom = resultsFrame ? { x: resultsFrame.x, y: resultsFrame.y, width: resultsFrame.width, height: resultsFrame.height, targetHeight: resultsFrame.targetHeight } : {};
+        const cardGeom = card ? { x: card.x, y: card.y, width: card.width, height: card.height, opacity: card.opacity, revealOffset: card.revealOffset } : {};
+        const inputPoint = input.mapToItem(null, 0, 0);
+        const inputGeom = { x: inputPoint.x, y: inputPoint.y, width: input.width, height: input.height };
+        const framePoint = resultsFrame.mapToItem(null,0,0);
+        const frameGeom = { x:framePoint.x,y:framePoint.y,width:resultsFrame.width,height:resultsFrame.height,targetHeight:resultsFrame.targetHeight };
         const listGeom = resultsList ? { x: resultsList.x, y: resultsList.y, width: resultsList.width, height: resultsList.height, contentHeight: resultsList.contentHeight, contentY: resultsList.contentY } : {};
 
         return {
@@ -766,7 +802,11 @@ PanelWindow {
             input: inputGeom,
             resultsFrame: frameGeom,
             resultsList: listGeom,
-            items: items
+            items: items,
+            controls: controls,
+            inputFocused: input.activeFocus,
+            inputLocalFocus: input.focus,
+            screen: { width: root.width, height: root.height }
         };
     }
 
@@ -825,8 +865,16 @@ PanelWindow {
 
     LauncherController {
         id: controller
-        backends: root.backends
+        backends: root.fixtureEnvironment && !root.fixtureEnvironment.useSearchPolicies ? [] : root.backends
+        fixtureEnvironment: root.fixtureEnvironment
         maxResults: root.visibleResultRows
+
+        onInputFocusRequested: {
+            Qt.callLater(function() {
+                if (root.visible && !root.closing)
+                    input.forceActiveFocus();
+            });
+        }
 
         onQueryReplacementRequested: function(text) {
             input.text = text;
@@ -846,11 +894,15 @@ PanelWindow {
         id: card
         property real revealOffset: root.launcherRevealed ? 0 : -Config.spacing.sm
 
-        width: Math.min(640, Math.max(360, root.width * 0.42))
+        width: Math.min(Math.max(1, root.width - Config.spacing.sm * 2),
+            root.effectiveLayout === "split" ? Math.min(880, Math.max(720,root.width*0.68))
+                : Math.min(640, Math.max(360,root.width*0.42)))
         height: content.implicitHeight + Config.spacing.sm * 2
         opacity: root.launcherRevealed ? 1 : 0
-        anchors.top: parent.top
-        anchors.topMargin: Math.max(Config.spacing.xxl, root.height * 0.16) + revealOffset
+        anchors.top: root.effectiveLayout !== "bottom" ? parent.top : undefined
+        anchors.bottom: root.effectiveLayout === "bottom" ? parent.bottom : undefined
+        anchors.topMargin: root.launcherEdgeMargin + revealOffset
+        anchors.bottomMargin: root.launcherEdgeMargin + revealOffset
         anchors.horizontalCenter: parent.horizontalCenter
         color: Config.styling.bg1
         border.color: Config.styling.bg4
@@ -864,185 +916,54 @@ PanelWindow {
         Animations.PanelBehavior on revealOffset {
         }
 
-        ColumnLayout {
+        LauncherLayout {
             id: content
+            preset: root.effectiveLayout
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: Config.spacing.sm
             height: implicitHeight
-            spacing: (feedback.visible || resultsFrame.visible) ? Config.spacing.sm : 0
+            rowSpacing: (feedback.visible || resultsFrame.visible) ? Config.spacing.sm : 0
 
-            Animations.LayoutBehavior on spacing {
+            Animations.LayoutBehavior on rowSpacing {
             }
 
-            TextField {
+            LauncherSearchField {
                 id: input
-                placeholderText: qsTr("Search apps, ? for sources")
-                text: controller.query
-                color: Config.styling.text0
-                placeholderTextColor: Config.styling.placeholderText
-                selectedTextColor: Config.styling.selectionText
-                selectionColor: Config.styling.selectionBackgroundActive
-                font.pixelSize: 18
+                launcherController: controller
                 focus: root.visible
+                Layout.row: content.inputRow
+                Layout.column: 0
                 Layout.fillWidth: true
                 Layout.preferredHeight: 32
-
-                background: Rectangle {
-                    color: Config.styling.bg2
-                    border.color: input.activeFocus ? Config.styling.primaryAccent : Config.styling.bg4
-                    border.width: 1
-                    radius: Config.styling.radius
-                }
-
-                onTextEdited: controller.updateQuery(text)
-
-                Keys.onPressed: function(event) {
-                    if (!handleLauncherKey(event))
-                        return;
-                    event.accepted = true;
-                }
-
-                function handleLauncherKey(event) {
-                    DebugLogger.log("key", "pressed", {
-                        key: event.key,
-                        text: event.text,
-                        modifiers: event.modifiers,
-                        activeNodeKey: controller.activeNodeKey,
-                        currentTreeKey: controller.currentTreeKey,
-                        selectedIndex: controller.selectedIndex,
-                        queryLength: text.length
-                    });
-
-                    if (event.key === Qt.Key_Escape)
-                        return handleEscapeKey(event);
-
-                    if (event.modifiers & Qt.AltModifier)
-                        return handleAltInteractionKey(event);
-
-                    if (event.modifiers & Qt.ControlModifier)
-                        return handleCtrlKey(event);
-
-                    if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
-                        controller.navigation.moveSelection(event.key === Qt.Key_Up ? -1 : 1);
-                        return true;
-                    }
-
-                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                        return handleActivationKey(event);
-
-                    if (event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier))
-                        return handleTabKey(event);
-
-                    return false;
-                }
-
-                function handleEscapeKey(event) {
-                    if (text.length > 0) {
-                        text = "";
-                        controller.reset();
-                    } else {
-                        root.close();
-                    }
-                    return true;
-                }
-
-                function handleActivationKey(event) {
-                    var shift = !!(event.modifiers & Qt.ShiftModifier);
-                    var target = controller.actions.selectedActionTarget();
-                    DebugLogger.log("activate", "enter", {
-                        targetId: target ? target.id || target.nodeId || "" : "none",
-                        targetKind: target ? target.kind || "" : "",
-                        inTree: controller.navigation.isInTree(),
-                        shift: shift
-                    });
-
-                    var result = root.activateSelectedCore(shift);
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: content.split ? content.sidebarWidth : implicitWidth
+                Layout.maximumWidth: content.split ? content.sidebarWidth : Infinity
+                Layout.alignment: Qt.AlignTop
+                onCloseRequested: root.close()
+                onActivationRequested: function(shift) {
+                    const result = root.activateSelectedCore(shift);
                     DebugLogger.log("activate", "result", result);
                     root.applyActivationClose(result);
-                    return true;
                 }
-
-                function handleTabKey(event) {
-                    var result = controller.actions.runRecipeSlot("complete");
-                    return true;
-                }
-
-                function handleCtrlKey(event) {
-                    switch (event.key) {
-                    case Qt.Key_Down:
-                    case Qt.Key_N:
-                    case Qt.Key_J:
-                        controller.navigation.moveSelection(1);
-                        return true;
-                    case Qt.Key_Up:
-                    case Qt.Key_P:
-                    case Qt.Key_K:
-                        controller.navigation.moveSelection(-1);
-                        return true;
-                    case Qt.Key_H:
-                        if (controller.navigation.isInTree())
-                            controller.navigation.treeCollapseSelected();
-                        else
-                            controller.navigation.toggleCollapseResultTree();
-                        return true;
-                    case Qt.Key_L:
-                        if (controller.navigation.isInTree())
-                            controller.navigation.treeExpandSelected();
-                        else
-                            controller.navigation.toggleExpandResultTree();
-                        return true;
-                    }
-                    return false;
-                }
-
-                function handleAltInteractionKey(event) {
-                    var keyName = keyNameFromEvent(event);
-                    if (!keyName)
-                        return false;
-
-                    // Consume the event immediately to prevent the character
-                    // from being inserted into the search field.
-                    event.accepted = true;
-
-                    var target = controller.actions.selectedActionTarget();
-                    var targetId = target ? target.id || target.nodeId || "" : "none";
-                    var targetKind = target ? target.kind || "" : "";
-                    DebugLogger.log("alt-interaction", "dispatch", {
-                        keyName: keyName,
-                        qtKey: event.key,
-                        targetId: targetId,
-                        targetKind: targetKind,
-                        availableKeys: target ? Object.keys(RecipeResolver.effectiveInteractions(target)) : []
-                    });
-
-                    var result = root.altInteractCore(keyName, event.key);
+                onAlternateInteractionRequested: function(keyName, qtKey) {
+                    const result = root.altInteractCore(keyName, qtKey);
                     DebugLogger.log("alt-interaction", "result", result);
-                    return true;
-                }
-
-                function keyNameFromEvent(event) {
-                    var map = {};
-                    map[String(Qt.Key_H)] = "h";
-                    map[String(Qt.Key_L)] = "l";
-                    map[String(Qt.Key_M)] = "m";
-                    map[String(Qt.Key_J)] = "j";
-                    map[String(Qt.Key_K)] = "k";
-
-                    var lower = String.fromCharCode(event.key).toLowerCase();
-                    if (lower.length === 1)
-                        return lower;
-
-                    return map[String(event.key)] || lower;
                 }
             }
 
             LauncherFeedback {
                 id: feedback
+                Layout.row: content.feedbackRow
+                Layout.column: 0
                 Layout.fillWidth: true
+                Layout.preferredWidth: content.split ? content.sidebarWidth : implicitWidth
+                Layout.maximumWidth: content.split ? content.sidebarWidth : Infinity
+                Layout.alignment: Qt.AlignTop
                 query: controller.query || ""
                 loading: controller.loading || (controller.query !== "" && controller.resultsQuery !== controller.query)
+                discoveryProgress: controller.discoveryProgress
                 settled: controller.resultsQuery === controller.query
                 resultCount: controller.results ? controller.results.length : 0
             }
@@ -1052,12 +973,19 @@ PanelWindow {
                 readonly property real targetHeight: {
                     const contentHeight = transitionCoordinator.contentHeight || resultsList.contentHeight || 0;
                     const bootstrapHeight = transitionCoordinator.hasActiveItems ? root.rowHeight : 0;
-                    return Math.min(Math.max(contentHeight, bootstrapHeight), root.rowHeight * root.visibleResultRows);
+                    const reserved = content.split ? 0 : input.height + feedback.height;
+                    const available = Math.max(0, root.height - root.launcherEdgeMargin - reserved
+                        - Config.spacing.sm * 5);
+                    return Math.min(Math.max(contentHeight, bootstrapHeight), root.rowHeight * root.visibleResultRows, available);
                 }
 
                 visible: targetHeight > 0 || resultsList.contentHeight > 0
                 clip: true
+                Layout.row: content.resultsRow
+                Layout.column: content.resultsColumn
+                Layout.rowSpan: content.split ? 2 : 1
                 Layout.fillWidth: true
+                Layout.alignment: Qt.AlignTop
                 Layout.preferredHeight: targetHeight
                 Layout.maximumHeight: root.rowHeight * root.visibleResultRows
 
@@ -1073,11 +1001,13 @@ PanelWindow {
                     var height = current.height;
 
                     if (controller.navigation.isInTree()) {
-                        var treeRowH = 44;
-                        if (current.item && current.item.treeRowHeight)
-                            treeRowH = current.item.treeRowHeight;
-                        y += root.rowHeight + Math.max(0, controller.treeVisualRow) * treeRowH;
-                        height = treeRowH;
+                        const tree = current.item && current.item.treeView;
+                        const child = tree && tree.itemAtCell(Qt.point(0, controller.treeVisualRow));
+                        if (child) {
+                            const position = child.mapToItem(resultsList.contentItem, 0, 0);
+                            y = position.y;
+                            height = child.height;
+                        }
                     }
 
                     if (y < resultsList.contentY)

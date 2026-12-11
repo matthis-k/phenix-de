@@ -1,8 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
-import Quickshell.Services.Pipewire
-import Quickshell.Services.UPower
+import "RowText.js" as RowText
 import qs.animations as Animations
 import qs.components
 import qs.services
@@ -25,30 +24,37 @@ Rectangle {
     readonly property string subtitle: cell(1) || ""
     readonly property string iconName: cell(2) || ""
     readonly property var iconColor: cell(3) || undefined
-    readonly property bool isPipewireControl: !!root.control && root.control.target === "pipewire"
-    readonly property bool isPowerProfileControl: !!root.control && root.control.target === "power-profile"
-    readonly property string effectiveIconName: root.isPowerProfileControl
-        ? PowerService.profileIconName(PowerService.profile)
-        : (root.isPipewireControl && root.sliderNode ? root.sliderIconName() : root.iconName)
-    readonly property var effectiveIconColor: root.isPowerProfileControl
-        ? PowerService.profileColor(PowerService.profile)
-        : (root.isPipewireControl && root.sliderNode && root.sliderNode.audio)
-        ? (root.sliderNode.audio.muted ? Config.styling.critical : Config.styling.secondaryAccent)
-        : root.iconColor
-    readonly property var switchState: cell(4)
+    readonly property var liveRow: {
+        if (!root.controller || !root.key) return null;
+        var rows = root.controller.results; // subscribe to snapshot changes
+        return rows && root.controller.findTreeRowData(root.key);
+    }
+    readonly property var switchState: liveRow ? liveRow.switchState : cell(4)
     readonly property bool hasActions: !!cell(5)
     readonly property bool hasSwitchActions: !!cell(6)
     readonly property string defaultActionLabel: cell(7) || ""
     readonly property string key: cell(9) || ""
     readonly property bool lazy: !!cell(11)
-    readonly property var control: cell(12) || null
+    readonly property var control: liveRow ? liveRow.control : cell(12) || null
     readonly property bool alwaysExpanded: !!cell(13)
     readonly property var labelMatches: cell(15) || []
     readonly property var subtitleMatches: cell(16) || []
-    readonly property bool hasSlider: !!control && control.kind === "slider"
-    readonly property var sliderNode: sliderNodeFor(control)
-    readonly property real sliderValue: sliderValueFor(control, sliderNode)
-    readonly property bool liveSwitchState: switchStateFor(control, sliderNode)
+    LauncherControlObservation {
+        id: observation
+        control: root.control
+        fixtureEnvironment: root.controller ? root.controller.fixtureEnvironment : null
+        fallbackSwitchState: root.switchState === true
+        fallbackIconName: root.iconName
+        fallbackIconColor: root.iconColor
+        liveAudioIcon: true
+    }
+
+    readonly property bool hasSlider: observation.hasSlider
+    readonly property real sliderValue: observation.sliderValue
+    readonly property bool liveSwitchState: observation.switchState
+    readonly property string effectiveIconName: observation.iconName
+    readonly property var effectiveIconColor: observation.iconColor
+
     readonly property bool active: root.controller && root.controller.activeNodeKey === root.key
     readonly property real revealProgress: root.treeView && typeof root.treeView.rowRevealProgress === "function" ? root.treeView.rowRevealProgress(root.row) : 1
     readonly property real revealSlideOffset: -Config.spacing.sm * (1 - revealProgress)
@@ -75,7 +81,7 @@ Rectangle {
         return Math.max(Config.spacing.xxs, Config.spacing.xs - depth * 2);
     }
 
-    implicitHeight: root.rowHeight
+    implicitHeight: root.control && root.control.target === "power-profile" ? Math.max(64, root.rowHeight) : root.rowHeight
     opacity: !entryAnimationActive || entryReady ? 1 : 0
     clip: true
     z: root.depth
@@ -90,14 +96,8 @@ Rectangle {
     Animations.RevealBehavior on opacity {
     }
 
-    onCurrentChanged: {
-        if (root.current && root.controller) {
-            root.controller.currentTreeView = root.treeView;
-            root.controller.treeVisualRow = root.row;
-            root.controller.currentTreeKey = root.key;
-            root.controller.activeNodeKey = root.key;
-        }
-    }
+    // TreeView.current is the projection of controller selection, not a
+    // second source of navigation state during layout or delegate reuse.
     color: "transparent"
     border.width: 0
 
@@ -121,9 +121,9 @@ Rectangle {
 
     Item {
         id: contentFrame
-        x: Config.spacing.xs
+        x: depthPanel.x + Config.spacing.xs
         y: root.rowPanelY + root.revealSlideOffset
-        width: parent.width - Config.spacing.xs * 2
+        width: Math.max(0, depthPanel.width - Config.spacing.xs * 2)
         height: root.rowPanelHeight
 
         RowLayout {
@@ -168,7 +168,7 @@ Rectangle {
             Icon {
                 visible: !!root.effectiveIconName && root.effectiveIconName !== "system-search"
                 iconName: root.effectiveIconName
-                fallbackIconName: "system-search"
+                fallbackIconName: "application-x-executable"
                 color: root.effectiveIconColor
                 implicitSize: 20
                 Layout.preferredWidth: 20
@@ -185,7 +185,7 @@ Rectangle {
                 Layout.alignment: Qt.AlignVCenter
 
                 Text {
-                    text: root.buildHighlightedText(root.title, root.labelMatches)
+                    text: RowText.highlighted(root.title, root.labelMatches, Config.colors.blue)
                     color: Config.styling.text0
                     font.pixelSize: 13
                     font.bold: false
@@ -196,7 +196,7 @@ Rectangle {
                 }
 
                 Text {
-                    text: root.buildHighlightedText(root.subtitle, root.subtitleMatches)
+                    text: RowText.highlighted(root.subtitle, root.subtitleMatches, Config.colors.blue)
                     visible: !!root.subtitle
                     color: Config.styling.text2
                     font.pixelSize: 11
@@ -261,174 +261,67 @@ Rectangle {
                 Layout.preferredWidth: 160
                 Layout.maximumWidth: 160
 
-                AudioLevelSlider {
+                LauncherSliderControl {
                     id: sliderControl
-                    visible: !root.control || root.control.target !== "power-profile"
+                    presentation: root.control && root.control.target === "power-profile"
+                        ? LauncherSliderControl.PowerProfile
+                        : root.hasSwitchActions ? LauncherSliderControl.Audio : LauncherSliderControl.Level
                     from: root.control ? root.control.from || 0 : 0
                     to: root.control ? root.control.to || 100 : 100
                     stepSize: root.control ? root.control.step || 1 : 1
                     value: root.sliderValue
                     valueText: Math.round(root.sliderValue) + "%"
-                    sliderFocusPolicy: Qt.NoFocus
-                    showIcon: false
-                    iconName: root.sliderIconName()
-                    iconColor: root.sliderNode && root.sliderNode.audio && root.sliderNode.audio.muted ? Config.styling.critical : Config.styling.text0
-                    accentColor: root.sliderNode && root.sliderNode.audio && root.sliderNode.audio.muted ? Config.styling.critical : Config.colors.blue
-                    valueTextWidth: 34
-                    iconSize: 18
-                    enabled: root.sliderEnabled()
+                    iconName: observation.volumeIcon
+                    iconColor: observation.sliderIconColor
+                    accentColor: observation.sliderAccentColor
+                    enabled: observation.sliderEnabled
                     Layout.fillWidth: true
                     onIconClicked: {
-                        if (root.sliderNode && root.sliderNode.audio)
-                            root.sliderNode.audio.muted = !root.sliderNode.audio.muted;
+                        if (root.controller) {
+                            root.selectThisRow();
+                            root.controller.activateTreeRowByKey(root.key, "toggle");
+                        }
                     }
                     onValueModified: root.applySliderValue(value)
                 }
-
-                PowerProfileSlider {
-                    visible: root.control && root.control.target === "power-profile"
-                    value: root.sliderValue
-                    onValueModified: root.applySliderValue(value)
-                    Layout.fillWidth: true
-                }
             }
 
         }
     }
 
-    function sliderNodeFor(control) {
-        if (!control || (control.target !== "pipewire" && control.target !== "pipewire-mute"))
-            return null;
-        for (const node of Pipewire.nodes.values || []) {
-            if (String(node.id) === String(control.nodeId))
-                return node;
+    function controlMetrics() {
+        var metrics = [];
+        var key = root.key;
+        var rowPoint = root.mapToItem(null, 0, 0);
+        var bounds = { x: rowPoint.x, y: rowPoint.y, width: root.width, height: root.height };
+        if (sliderColumn.visible) {
+            var control = sliderControl;
+            var item = control.controlGeometry();
+            metrics.push(Object.assign(item, { key: key, kind: "slider", row: bounds }));
+        } else if (switchColumn.visible && root.hasSwitchActions) {
+            var point = switchControl.mapToItem(null, 0, 0);
+            metrics.push({ key: key, kind: "switch", x: point.x, y: point.y, width: switchControl.width,
+                height: switchControl.height, value: switchControl.checked, enabled: switchControl.enabled, row: bounds });
         }
-        return null;
-    }
 
-    function switchStateFor(control, node) {
-        if (control && (control.target === "pipewire-mute" || control.target === "pipewire") && node && node.audio)
-            return node.audio.muted === true;
-        return root.switchState === true;
-    }
-
-    function sliderIconName() {
-        if (!root.sliderNode || !root.sliderNode.audio)
-            return "audio-volume-muted-symbolic";
-        if (root.sliderNode.audio.muted)
-            return "audio-volume-muted-symbolic";
-        var vol = root.sliderNode.audio.volume || 0;
-        if (vol <= 0.001)
-            return "audio-volume-muted-symbolic";
-        if (vol < 0.34)
-            return "audio-volume-low-symbolic";
-        if (vol < 0.67)
-            return "audio-volume-medium-symbolic";
-        return "audio-volume-high-symbolic";
-    }
-
-    function sliderValueFor(control, node) {
-        if (!control || control.kind !== "slider")
-            return 0;
-        if (control.target === "brightness")
-            return Brightness.percent;
-        if (control.target === "pipewire" && node && node.audio)
-            return Math.round((node.audio.volume || 0) * 100);
-        if (control.target === "power-profile")
-            return root.modeIndex(PowerProfiles.profile);
-        return control.value || 0;
-    }
-
-    function sliderEnabled() {
-        if (!root.control || root.control.kind !== "slider")
-            return false;
-        if (root.control.target === "brightness")
-            return Brightness.available;
-        if (root.control.target === "power-profile")
-            return true;
-        return !!(root.sliderNode && root.sliderNode.audio);
+        return metrics;
     }
 
     function applySliderValue(value) {
-        if (!root.controller)
+        if (!root.controller || !root.selectThisRow())
             return;
-        root.selectThisRow();
         root.controller.actions.setControlValue(root.key, value);
     }
 
-    function modeIndex(mode) {
-        switch (mode) {
-        case PowerProfile.PowerSaver: return 0;
-        case PowerProfile.Performance: return 2;
-        default: return 1;
-        }
-    }
-
-    function modeFromIndex(index) {
-        switch (Math.round(index)) {
-        case 0: return PowerProfile.PowerSaver;
-        case 2: return PowerProfile.Performance;
-        default: return PowerProfile.Balanced;
-        }
-    }
-
-    function buildHighlightedText(text, matches) {
-        if (!matches || matches.length === 0 || !text)
-            return text || "";
-        function escapeHtml(s) {
-            return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        }
-        var sorted = matches.slice().sort(function(a, b) { return a.start - b.start; });
-        var merged = [];
-        for (var i = 0; i < sorted.length; i++) {
-            var r = sorted[i];
-            if (r.start >= text.length) break;
-            if (r.end <= 0) continue;
-            if (!merged.length) {
-                merged.push({ start: Math.max(0, r.start), end: Math.min(text.length, r.end) });
-            } else {
-                var last = merged[merged.length - 1];
-                var s = Math.max(0, r.start);
-                var e = Math.min(text.length, r.end);
-                if (s <= last.end) {
-                    last.end = Math.max(last.end, e);
-                } else {
-                    merged.push({ start: s, end: e });
-                }
-            }
-        }
-        var result = "";
-        var pos = 0;
-        for (var i = 0; i < merged.length; i++) {
-            var r = merged[i];
-            if (r.start > pos)
-                result += escapeHtml(text.substring(pos, r.start));
-            result += "<font color=\"" + String(Config.colors.blue) + "\">" + escapeHtml(text.substring(r.start, r.end)) + "</font>";
-            pos = r.end;
-        }
-        if (pos < text.length)
-            result += escapeHtml(text.substring(pos));
-        return result;
-    }
-
     function selectThisRow() {
-        if (!root.treeView || !root.treeView.selectionModel || root.row < 0 || root.row >= root.treeView.rows)
-            return;
-        var idx = root.treeView.index(root.row, 0);
-        if (!idx.valid)
-            return;
-        root.treeView.selectionModel.setCurrentIndex(idx, ItemSelectionModel.SelectCurrent);
-        if (root.controller) {
-            var parent = root.controller.findParentResultByKey(root.key);
-            var index = parent ? root.controller.results.indexOf(parent) : -1;
-            if (index < 0)
-                return;
-            root.controller.selectedIndex = index;
-            root.controller.currentTreeView = root.treeView;
-            root.controller.treeVisualRow = root.row;
-            root.controller.currentTreeKey = root.key;
-            root.controller.activeNodeKey = root.key;
-        }
+        if (!root.controller || !root.key) return false;
+        var target = root.controller.navigationTargets().find(function(t) {
+            return t.isTreeChild && t.key === root.key;
+        });
+        if (!target) return false;
+        root.controller.applyNavigationTarget(target);
+        root.controller.inputFocusRequested();
+        return true;
     }
 
     TapHandler {
@@ -440,7 +333,7 @@ Rectangle {
             if ((switchColumn.visible && switchColumn.contains(root.mapToItem(switchColumn, position)))
                     || (sliderColumn.visible && sliderColumn.contains(root.mapToItem(sliderColumn, position))))
                 return;
-            if (root.controller)
+            if (root.controller && root.selectThisRow())
                 root.controller.activateTreeRowByKey(root.key, null);
         }
     }

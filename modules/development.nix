@@ -214,6 +214,28 @@
       packages.phenix-maintenance = maintenancePackage.package;
       apps.phenix-maintenance = maintenancePackage.app;
 
+      devShells.launcher-visual = pkgs.mkShell {
+        name = "phenix-launcher-visual";
+        packages = [
+          pkgs.dbus
+          pkgs.grim
+          pkgs.kdePackages.qt5compat
+          pkgs.kdePackages.qtdeclarative
+          pkgs.kdePackages.qtwayland
+          pkgs.pkg-config
+          pkgs.quickshell
+          pkgs.sway
+          pkgs.wayland
+          pkgs.wayland-scanner
+          pkgs.wlr-protocols
+          pkgs.wtype
+          (pkgs.python3.withPackages (ps: [ ps.pillow ]))
+        ];
+        QML_IMPORT_PATH = "${pkgs.kdePackages.qt5compat}/lib/qt-6/qml";
+        FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
+        XDG_DATA_DIRS = "${pkgs.adwaita-icon-theme}/share:${pkgs.hicolor-icon-theme}/share";
+      };
+
       devShells.default = pkgs.mkShell {
         name = "phenix-de-dev";
         packages = [

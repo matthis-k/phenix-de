@@ -35,6 +35,8 @@ Singleton {
     function registerBoost(id, fn) { _register("boost", id, fn); }
     function registerChildVisible(id, fn) { _register("childVisible", id, fn); }
     function registerTokenFlow(id, fn) { _register("tokenFlow", id, fn); }
+    function registerQueryIntent(id, fn) { _register("queryIntent", id, fn); }
+    function registerContinuation(id, fn) { _register("continuation", id, fn); }
     function registerTakeoverRequest(id, fn) { _register("takeoverRequest", id, fn); }
     function registerTakeoverAccept(id, fn) { _register("takeoverAccept", id, fn); }
     function registerExpand(id, fn) { _register("expand", id, fn); }

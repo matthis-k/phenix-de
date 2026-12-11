@@ -1,0 +1,45 @@
+//@ pragma UseQApplication
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "launcher" as Launcher
+import "launcher/tests" as Tests
+
+ShellRoot {
+    // This entrypoint is copied over shell.qml in a private temporary config.
+    // It does not start the production ShellState or expose global IPC targets.
+    property Tests.LauncherFixtureEnvironment fixtures: Tests.LauncherFixtureEnvironment {}
+    property Tests.TestTakeoverPresentation takeoverTests: Tests.TestTakeoverPresentation {}
+    property Launcher.Launcher launcher: Launcher.Launcher {
+        screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+        fixtureEnvironment: fixtures
+    }
+
+    IpcHandler {
+        target: "visualReplay"
+        function interact(payload: string): string {
+            return launcher.interactJson(payload);
+        }
+        function policyMode(): string {
+            launcher.interactJson(JSON.stringify({ action: "reset" }));
+            fixtures.useSearchPolicies = true;
+            launcher.open("desktop");
+            return JSON.stringify({ ok: true });
+        }
+        function fileMode(): string {
+            launcher.interactJson(JSON.stringify({action:"reset"}));
+            fixtures.useSearchPolicies = true;
+            launcher.open(["files"]);
+            return JSON.stringify({ok:true});
+        }
+        function policyTrace(payload: string): string {
+            return launcher.debugPolicies(payload);
+        }
+        function takeoverInvariants(): string {
+            return JSON.stringify(takeoverTests.runAll());
+        }
+        function fixtureState(): string {
+            return JSON.stringify({ values: fixtures.values, effectCount: fixtures.effectCount });
+        }
+    }
+}

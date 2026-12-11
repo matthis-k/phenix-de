@@ -35,6 +35,44 @@ Singleton {
         };
     }
 
+    // Semantic ancestry is kept separately from visible text. Backend roots
+    // are not meaningful owners; a promoted subject must still identify its
+    // real parent, even when the ordinary display policy is compact.
+    function visibleBreadcrumbText(ev, placement, projected, policy) {
+        policy = policy || {};
+        var mode = policy.breadcrumbMode || "default";
+        if (!projected && (mode === "hidden" || placement === "group-child")) return "";
+        // Providers can supply a meaningful context label without teaching
+        // the generic renderer their domain or syntax.
+        if (policy.contextLabel !== undefined) return String(policy.contextLabel || "");
+        var node = ev && ev.node;
+        if (!projected && node) node = node.parent;
+        var chain = [];
+        while (node && node.kind !== "root") {
+            if (node.kind !== "backend" && (!(node.behavior && node.behavior.visualRoot) || mode === "always"))
+                chain.unshift(node.label || node.id || "");
+            node = node.parent;
+        }
+        return dedupeAdjacent(chain.filter(Boolean)).join(" > ");
+    }
+
+    function actionHintVisible(node, action, placement, policy, context) {
+        if (!action || (context && !context.showActionHint) || policy && policy.showActionHint === false)
+            return false;
+        // Generic app-launch text duplicates the meaning of the app row.
+        return !(node && node.backendId === "desktop" &&
+            String(action.label || "").toLowerCase() === "run" && !node.dangerous);
+    }
+
+    function nestedIcon(child, parent) {
+        if (!child) return "";
+        // Keep semantic control icons and distinct secondary-action icons.
+        // An inherited application icon conveys nothing twice inside a group.
+        if (parent && child.source === "desktop" && !child.control &&
+                child.icon === parent.icon) return "";
+        return child.icon || "";
+    }
+
     function emptyContext() {
         return {
             placement: "standalone",

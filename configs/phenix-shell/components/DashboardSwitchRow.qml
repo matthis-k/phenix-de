@@ -29,8 +29,9 @@ Item {
     function requestToggle() {
         if (!root.enabled)
             return;
-        root.checked = !root.checked;
-        root.toggled(root.checked);
+        // checked is an observation supplied by the owner (e.g. NetworkService).
+        // Never overwrite that binding on an input request.
+        root.toggled(!root.checked);
     }
 
     Keys.onSpacePressed: root.requestToggle()
@@ -60,6 +61,7 @@ Item {
 
         Item {
             id: labelArea
+            objectName: "label"
 
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -126,13 +128,22 @@ Item {
             spacing: Config.spacing.xs
 
             DashboardToggleSwitch {
+                objectName: "switch"
                 checked: root.checked
+                Accessible.name: root.label
                 enabled: root.enabled
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                onToggled: root.toggled(checked)
+                onToggled: {
+                    root.toggled(checked);
+                    // The owner may acknowledge immediately, later, or reject.
+                    // Restore the observation rather than retaining a private
+                    // optimistic switch state.
+                    checked = Qt.binding(function() { return root.checked; });
+                }
             }
 
             DashboardIconButton {
+                objectName: "details"
                 visible: root.navigationEnabled
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 iconName: "go-next-symbolic"

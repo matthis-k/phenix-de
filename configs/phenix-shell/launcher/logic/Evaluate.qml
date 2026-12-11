@@ -109,7 +109,7 @@ Singleton {
                     name: tr.name, priority: tr.priority || 0, enabled: true,
                     args: tr.args,
                     returned: tr.returned,
-                    effect: "combined",
+                    effect: tr.effect || "combined",
                     reasons: tr.returned && tr.returned.reasons ? tr.returned.reasons.slice() : []
                 });
             }, evidenceTimings);
@@ -131,7 +131,7 @@ Singleton {
         }
 
         // Single-character query: require stronger evidence, filter weak matches
-        if (singleCharQuery && ownEvidence.length > 0) {
+        if (singleCharQuery && ownEvidence.length > 0 && !ctx.providerDiscovery) {
             ownEvidence = ownEvidence.filter(function(e) {
                 var k = String(e.kind || e.strategy || "");
                 // Allow only exact, acronym, prefix, compact, word-start matches
@@ -152,8 +152,12 @@ Singleton {
 
         var tokenFlowResult = null;
         var childQuery = query;
-        var childCtx = ctx;
+        // A provider that explicitly returns resolved discovery results has
+        // already performed candidate selection within its own scope.
+        var childCtx = node.kind === "backend" && node.behavior && node.behavior.providerDiscovery
+            ? Object.assign({}, ctx, {candidateIds:null,providerDiscovery:true}) : ctx;
         var tokenFlow = null;
+        var scopeContinuation = null;
         if (node.kind !== "root" && node.kind !== "backend") {
             tokenFlowResult = TokenFlow.evaluate(node, query, ctx);
             tokenFlow = tokenFlowResult && tokenFlowResult.value;
@@ -161,16 +165,11 @@ Singleton {
             if (tokenFlow && tokenFlow.passed) {
                 childQuery = TokenFlow.buildChildQuery(node, tokenFlow, query);
                 childCtx = Object.assign({}, ctx, { query: childQuery, childQuery: childQuery, tokenFlow: tokenFlow });
-                var parentConsumed = tokenFlow.consumed
-                    && tokenFlow.consumed.length > 0;
-                var residualCount = tokenFlow.passed
-                    ? tokenFlow.passed.length
-                    : 0;
-                var explicitTrailingBrowse = parentConsumed
-                    && query.lastTokenEmpty
-                    && residualCount === 0;
-                var explicitResidualChildSearch = parentConsumed
-                    && residualCount > 0;
+                scopeContinuation = ScopeContinuation.resolve(node, query, tokenFlow, ctx, false);
+                DecisionTrace.final({node:node}, ctx, "continuation", scopeContinuation,
+                    [{code:"scope_continuation", text:scopeContinuation.reason}]);
+                var explicitTrailingBrowse = scopeContinuation.mode === "explore";
+                var explicitResidualChildSearch = scopeContinuation.mode === "refine";
                 if (directCandidate && explicitTrailingBrowse) {
                     childCtx = Object.assign({}, childCtx, {
                         candidateIds: null,
@@ -192,7 +191,7 @@ Singleton {
         // Skip skipped-depth penalty when parent consumed tokens via token flow.
         // Children evaluating residual tokens (e.g. "ger" after parent consumed "vpn")
         // should not be penalized for their parent not matching the residual token.
-        if (own.value > 0 && !query.isEmpty && !ctx.tokenFlow) {
+        if (own.value > 0 && !query.isEmpty && !ctx.tokenFlow && !ctx.providerDiscovery) {
             var depthMultiplier = skippedDepthMultiplier(node, ownEvidence, query, ctx);
             if (depthMultiplier < 1) {
                 own.value = Tokenize.clamp(own.value * depthMultiplier);
@@ -409,7 +408,11 @@ Singleton {
             visible: ctx.showHidden || ownVisible || retained.some(function(c) { return c.visible || ctx.showHidden; }) || (ctx.query.isEmpty && node.kind === "backend" && !directiveActive),
             visibleReason: ownVisible ? own.reason : (usageOrRecencyOnly ? "usage/recency only, no base evidence" : own.reason),
             children: profile.keepAllChildren ? retained : retained.sort(compareEvaluated),
-            tokenFlow: tokenFlow
+            tokenFlow: tokenFlow,
+            scopeContinuation: scopeContinuation,
+            // Evidence token indexes are local to this evaluation, not the
+            // original query after one or more ancestors consumed tokens.
+            queryTokens: (query.tokens || []).slice()
         };
 
         result.scoreBundle = ScoreBundle.fromEvaluated(result, query);

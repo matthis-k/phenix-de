@@ -51,7 +51,8 @@ QtObject {
             var maxChildren = (args && args.maxChildren) || 8;
             var ownRequired = !(args && args.ownRequired === false);
             var ownMatched = !!(ev && (ev.ownVisible || (ev.ownScore || 0) > 0));
-            var trailing = !!(ctx && ctx.query && ctx.query.lastTokenEmpty);
+            var scope = ScopeContinuation.forEvaluation(ev, ctx);
+            var trailing = scope.mode === "explore";
             var expand = trailing && (!ownRequired || ownMatched);
             return {
                 decision: {
@@ -67,11 +68,12 @@ QtObject {
             var maxChildren = (args && args.maxChildren) || 8;
             var minScore = (args && args.minScore) || 0.1;
             var ownMatched = !!(ev && (ev.ownVisible || (ev.ownScore || 0) >= minScore));
-            var trailing = !!(ctx && ctx.query && ctx.query.lastTokenEmpty);
+            var scope = ScopeContinuation.forEvaluation(ev, ctx);
+            var trailing = scope.mode === "explore";
             var residual = (ev && ev.tokenFlow && ev.tokenFlow.passed) ? ev.tokenFlow.passed.length : 0;
             var expand = ownMatched || trailing;
             var browseAll = trailing && residual === 0;
-            var filterByResidual = !trailing && residual > 0;
+            var filterByResidual = scope.mode === "refine";
             return {
                 decision: {
                     expand: expand,

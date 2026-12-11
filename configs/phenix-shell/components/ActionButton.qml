@@ -55,13 +55,13 @@ InteractiveButton {
             color: control.accentColor
             bgOpacity: control.fillOpacity
             bgActive: control.down
-                || (control.fillOnHover && control.hovered)
+                || (control.fillOnHover && control.pointerHovered)
                 || control.visualFocus
                 || control.active
             active: control.down
                 || control.active
                 || control.visualFocus
-                || (control.indicatorOnHover && control.hovered)
+                || (control.indicatorOnHover && control.pointerHovered)
         }
     }
 }

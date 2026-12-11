@@ -46,11 +46,33 @@ Item {
     signal visibilityChanged
 
     property var _visibleOverrides: ({})
+    // Visibility is a view-local projection. Do not assign to Graph.visible:
+    // that may be bound to service/model state. This pure snapshot also
+    // prevents legends from re-entering a visibility notification.
+    readonly property var seriesVisibility: {
+        const result = Object.create(null);
+        const overrides = root._visibleOverrides;
+        for (const graph of root._graphs()) {
+            if (!graph || !graph.name) continue;
+            const name = String(graph.name);
+            result[name] = Object.prototype.hasOwnProperty.call(overrides,name)
+                ? overrides[name] : graph.visible !== false;
+        }
+        return result;
+    }
+    readonly property string graphRevisions: root._graphs().map(graph =>
+        graph ? String(graph.name) + ":" + String(graph.revision || 0) : "").join("|")
+    onGraphRevisionsChanged: root.requestRender("", "series-revision")
+    onSeriesVisibilityChanged: {
+        if (!root._destroying) {
+            visibilityScheduler.restart();
+            root.requestRender("", "visibility");
+        }
+    }
     property string _visibilitySignature: ""
     property int _batchDepth: 0
     property bool _renderQueued: false
     property bool _renderPending: false
-    property bool _visibilityChangedInBatch: false
     property bool _destroying: false
     property var _dirtyReasons: ({})
     property var _plotArea: ({
@@ -99,15 +121,6 @@ Item {
 
     function _series(name) {
         return root._graph(name);
-    }
-
-    function _applyVisibleOverrides() {
-        const graphs = root._graphs();
-        for (let i = 0; i < graphs.length; i++) {
-            const graph = graphs[i];
-            if (graph && graph.name && root._visibleOverrides[graph.name] !== undefined)
-                graph.visible = root._visibleOverrides[graph.name];
-        }
     }
 
     function _seriesUsesCollector(series) {
@@ -170,10 +183,6 @@ Item {
                 fn();
         } finally {
             root._batchDepth--;
-            if (root._batchDepth === 0 && root._visibilityChangedInBatch) {
-                root._visibilityChangedInBatch = false;
-                root.notifyVisibilityChanged();
-            }
             if (root._batchDepth === 0 && root._renderPending)
                 root.requestRender("", "batch");
         }
@@ -210,8 +219,7 @@ Item {
         if (!name)
             return false;
 
-        const item = root._series(name);
-        return item ? item.visible !== false : false;
+        return root.seriesVisibility[name] === true;
     }
 
     function setSeriesVisible(nameOrIndex, visible) {
@@ -225,13 +233,9 @@ Item {
 
         const enabled = !!visible;
         const next = Object.assign({}, root._visibleOverrides);
+        if (next[name] === enabled) return;
         next[name] = enabled;
         root._visibleOverrides = next;
-        item.visible = enabled;
-        if (root._batchDepth > 0)
-            root._visibilityChangedInBatch = true;
-        else
-            root.notifyVisibilityChanged();
         root.requestRender(name, "visibility");
     }
 
@@ -394,9 +398,8 @@ Item {
     onGraphsChanged: {
         if (root._destroying)
             return;
-        root._applyVisibleOverrides();
         root.requestRender("", "graphs");
-        root._notifyIfVisibilityChanged();
+        visibilityScheduler.restart();
     }
     onMarkersChanged: root.requestRender("", "markers")
     onViewportChanged: root.requestRender("", "viewport")
@@ -408,6 +411,7 @@ Item {
     Component.onDestruction: {
         root._destroying = true;
         renderScheduler.stop();
+        visibilityScheduler.stop();
         root._renderQueued = false;
         root._renderPending = false;
         root._dirtyReasons = ({});
@@ -505,11 +509,19 @@ Item {
 
             const names = root.renderNames();
             for (let n = 0; n < names.length; n++) {
-                const item = root.series(names[n]);
-                const data = root._seriesPoints(item, view);
-                if (!item || !root.isSeriesVisible(names[n]) || data.length === 0)
+                const name = names[n];
+                if (!root.isSeriesVisible(name))
                     continue;
 
+                const item = root.series(name);
+                if (!item)
+                    continue;
+
+                const data = root._seriesPoints(item, view);
+                if (data.length === 0)
+                    continue;
+
+                const collector = root._seriesUsesCollector(item) ? item.collector : null;
                 ctx.strokeStyle = item.color || Config.colors.blue;
                 ctx.lineWidth = item.lineWidth !== undefined ? item.lineWidth : 1.6;
                 ctx.beginPath();
@@ -534,7 +546,6 @@ Item {
                     if (drawn === 0) {
                         ctx.moveTo(x, y);
                     } else {
-                        const collector = root._seriesUsesCollector(item) ? item.collector : null;
                         const connect = collector ? collector.connects(lastViewPoint, viewPoint) : true;
                         if (connect) {
                             ctx.lineTo(x, y);
@@ -610,6 +621,13 @@ Item {
             root._dirtyReasons = {};
             root._renderPending = false;
         }
+    }
+
+    Timer {
+        id: visibilityScheduler
+        interval: 0
+        repeat: false
+        onTriggered: root._notifyIfVisibilityChanged()
     }
 
     Timer {

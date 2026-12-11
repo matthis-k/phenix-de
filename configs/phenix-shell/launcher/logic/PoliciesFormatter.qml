@@ -42,6 +42,10 @@ BaseFormatter {
                     visible: nodeInfo ? nodeInfo.visible : false,
                     placement: nodeInfo ? nodeInfo.placement : ""
                 },
+                candidate: evaluation.candidateIndex && evaluation.candidateIndex[nodeId] || null,
+                evidence: evaluation.evidenceTrace && evaluation.evidenceTrace[nodeId] || null,
+                scoring: evaluation.scoreTrace && evaluation.scoreTrace[nodeId] || null,
+                decisions: decisions,
                 policyKinds: policyKinds
             };
         }

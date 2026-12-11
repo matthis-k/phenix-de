@@ -84,9 +84,9 @@ Rectangle {
             }
         }
 
-        AudioLevelSlider {
+        InlineValueSlider {
             Layout.fillWidth: true
-            showIcon: false
+            accessibleName: root.title
             valueText: root.valueText
             from: root.from
             to: root.to

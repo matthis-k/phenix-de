@@ -11,6 +11,7 @@ import "TakeoverEngine.qml"
 import "IntentProjection.qml"
 import "DecisionTrace.qml"
 import "DecisionDecider.qml"
+import "NestedPresentation.js" as NestedPresentation
 
 Singleton {
     id: root
@@ -70,13 +71,24 @@ Singleton {
             return false;
         }
 
-        function collect(ev, depth, forceInclude) {
+        function collect(ev, depth, forceInclude, promotedPlacement) {
             if (ev.node.kind === "root") {
                 for (var i = 0; i < ev.children.length; i += 1) collect(ev.children[i], depth + 1, forceInclude);
                 return;
             }
             if (ev.node.kind === "backend") {
                 for (var bi = 0; bi < ev.children.length; bi += 1) collect(ev.children[bi], depth, forceInclude);
+                return;
+            }
+            if (ev.node.behavior && ev.node.behavior.collectionRoot
+                    && (!ev.ownVisible || ctx.query.isEmpty)) {
+                var entries = eligibleChildren(ev.children, { minScore: 0.02 });
+                DecisionTrace.placement(ev, ctx, { placement: "collection",
+                    mode: "transparent-collection", showParent: false, children: entries });
+                DecisionTrace.final(ev, ctx, "takeover", { accepted: false, collection: true },
+                    [{ code: "independent_collection", text: "Independent results compete globally, not for ownership of this namespace" }]);
+                for (var ei = 0; ei < entries.length; ei++)
+                    collect(entries[ei], depth, false);
                 return;
             }
             if (!ev.visible && isDiscoverable(ev.node)) {
@@ -97,7 +109,7 @@ Singleton {
                 for (var ai = 0; ai < decision.children.length; ai += 1) {
                     var child = decision.children[ai];
                     if (child.children && child.children.length > 0)
-                        collect(child, depth + 1, true);
+                        collect(child, depth + 1, true, "flattened");
                     else if (child.visible || child.score >= 0.02)
                         makeShaped(child, depth + 1, child.score, [], true, {}, "flattened", { placement: "flattened", mode: "flattened", showParent: true });
                 }
@@ -106,7 +118,8 @@ Singleton {
             if (decision.mode === "normal") {
                 var hasBaseScore = ev.ownScoreBase !== undefined ? ev.ownScoreBase > 0 : ev.ownScore > 0;
                 if (forceInclude || ev.ownVisible || hasBaseScore || (ev.children && ev.children.some(function(c) { return c.visible || c.score >= 0.02; }))) {
-                    makeShaped(ev, depth, undefined, [], forceInclude, {}, "standalone", decision);
+                    makeShaped(ev, depth, undefined, [], forceInclude, {}, promotedPlacement || "standalone",
+                        promotedPlacement ? Object.assign({}, decision, { placement: promotedPlacement, mode: promotedPlacement }) : decision);
                 }
                 for (var n = 0; n < ev.children.length; n += 1) {
                     var nc = ev.children[n];
@@ -136,7 +149,7 @@ Singleton {
                 for (var di = 0; di < decision.children.length; di += 1) {
                     var fc = decision.children[di];
                     if (fc.visible || fc.score >= 0.02)
-                        collect(fc, depth, false);
+                        collect(fc, depth, false, "promoted-child");
                 }
                 return;
             }
@@ -154,7 +167,12 @@ Singleton {
             if (Math.abs(delta) > 0.0001) return delta;
             var structuralDepthDelta = structuralDepth(a.ev) - structuralDepth(b.ev);
             if (structuralDepthDelta !== 0) return structuralDepthDelta;
-            return a.depth - b.depth;
+            var depthDelta = a.depth - b.depth;
+            if (depthDelta !== 0) return depthDelta;
+            var aLabel = String(a.ev.node.label || "");
+            var bLabel = String(b.ev.node.label || "");
+            return aLabel.length - bLabel.length || aLabel.localeCompare(bLabel)
+                || String(a.ev.node.id).localeCompare(String(b.ev.node.id));
         });
 
         tracer.info("shapeComplete", function() { return { collectedCount: collected.length, maxTreeDepth: ctx.maxTreeDepth >= 0 ? ctx.maxTreeDepth : 3 }; });
@@ -206,40 +224,29 @@ Singleton {
         return reduced && reduced.decision;
     }
 
-    function directExpandDecision(ev, ctx) {
-        if (!ev || !ev.children || ev.children.length === 0) return null;
-        var tf = ev.tokenFlow;
-        var hasResidual = tf && tf.passed && tf.passed.length > 0;
-        var hasOwnMatch = ev.ownVisible || (ev.ownScore || 0) > 0;
-        var trailing = ctx && ctx.query && ctx.query.lastTokenEmpty;
-        if (!hasOwnMatch || !(trailing || hasResidual)) return null;
-
-        var includeAll = trailing && !hasResidual;
-        var minScore = trailing ? 0 : (hasResidual ? 0.02 : 0.25);
-
-        return {
-            decision: {
-                expand: true,
-                includeAllChildren: includeAll,
-                minScore: minScore,
-                promoteSingleResidual: hasResidual,
-                childFilter: hasResidual ? "residual-label-contains" : null
-            },
-            priority: 100,
-            policy: "implicit-direct-expand",
-            kind: "expand",
-            reasons: [{ code: "direct_expand", text: "Direct expand: " + (trailing ? "trailing space" : "residual tokens") }]
-        };
-    }
-
     function _decidePlacement(ev, ctx) {
         var placementTracer = tracer;
         placementTracer.trace("decidePlacement", function() { return { nodeId: ev.node.id, label: ev.node.label }; });
         var profile = (ev.node.evaluationProfile && ev.node.evaluationProfile.profile) || {};
-        var expandNames = profile.expand || [];
+        var scope = ScopeContinuation.forEvaluation(ev, ctx);
+        var expandNames = (profile.expand || []).slice();
+        // Generic semantic expansion is an ordinary registered policy.
+        if (scope.expansionPolicy && expandNames.indexOf(scope.expansionPolicy) < 0)
+            expandNames.unshift(scope.expansionPolicy);
         var retainNames = profile.retainParent || [];
 
         var intentProjection = IntentProjection.evaluate(ev, ctx);
+        if (intentProjection && intentProjection.ambiguous) {
+            var matchedChildren = (ev.children || []).filter(function(child) {
+                return intentProjection.childIds.indexOf(child.node.id) >= 0;
+            });
+            DecisionTrace.initPolicyTrace(ev, ctx);
+            DecisionTrace.final(ev, ctx, "intent-projection",
+                { ambiguous: true, childIds: intentProjection.childIds },
+                [{ code: "ambiguous_child_intent", text: intentProjection.reason }]);
+            return { placement: "nested-group", mode: "nested-group", showParent: true,
+                suppressParentActions: true, children: matchedChildren };
+        }
         if (intentProjection && intentProjection.configured) {
             DecisionTrace.initPolicyTrace(ev, ctx);
             DecisionTrace.final(ev, ctx, "intent-projection", {
@@ -290,10 +297,27 @@ Singleton {
                 includeAllChildren: takeoverDecision.includeAllChildren === true,
                 minScore: 0.02
             });
+            var winningIds = takeoverDecision.childIds || [takeoverDecision.selectedOwnerId];
+            if (!takeoverDecision.includeAllChildren && takeoverDecision.representation !== "flatten")
+                takeoverChildren = takeoverChildren.filter(function(child) {
+                    return winningIds.indexOf(child.node.id) >= 0;
+                });
+            var mandatoryRetention = retainReduced && retainReduced.selectedPolicy === "retain-always";
+            var explicitBrowse = scope.mode === "explore";
+            if (explicitBrowse) {
+                // A browse request is not a request to choose a default child.
+                takeoverChildren = [];
+                DecisionTrace.final(ev, ctx, "takeover", { accepted: false, overridden: "browse" },
+                    [{ code: "browse_overrides_takeover", text: "Explicit exploration takes precedence" }]);
+            } else if (takeoverChildren.length && (mandatoryRetention
+                    || nestingResult && nestingResult.allowVisualTakeover === false)) {
+                return _d({ placement: "nested-group", mode: "nested-group", showParent: true,
+                    suppressParentActions: true, children: takeoverChildren });
+            }
             if (takeoverChildren.length > 0) {
                 var takeoverShowParent = takeoverDecision.retainParent !== false;
                 if (takeoverDecision.representation === "flatten" || takeoverDecision.representation === "promote-child") {
-                    if (nestingResult && nestingResult.intent === "self-group") {
+                    if (nestingResult && nestingResult.intent === "self-group" && nestingResult.allowVisualTakeover !== true) {
                         var nestingKids = nestingResult.includeChildren === "all" ? eligibleChildren(ev.children, { includeAllChildren: true })
                             : nestingResult.includeChildren === "matching" ? eligibleChildren(ev.children, { includeAllChildren: false, minScore: 0.05 })
                             : [];
@@ -330,25 +354,10 @@ Singleton {
             }
         }
 
-        var expandVotes = [];
-        var directVote = directExpandDecision(ev, ctx);
-        if (directVote) {
-            DecisionTrace.initPolicyTrace(ev, ctx);
-            DecisionTrace.policyVote(ev, ctx, "expand", directVote, "candidate");
-            expandVotes.push(directVote);
-        }
-
-        if (expandNames.length > 0) {
-            var policyReduced = runDecisionPolicies(ev, ctx, "expand", expandNames, { mode: "highest-priority", tieBreak: "first" });
-            if (policyReduced && policyReduced.decision && policyReduced.decision.expand)
-                expandVotes.push(policyReduced);
-        }
-
-        var expandReduced = expandVotes.length > 0
-            ? DecisionDecider.reduce("expand", expandVotes, { mode: "highest-priority", tieBreak: "first" })
-            : null;
+        var expandReduced = runDecisionPolicies(ev, ctx, "expand", expandNames,
+            { mode: "highest-priority", tieBreak: "first" });
         var expandResult = expandReduced && expandReduced.decision;
-        var isDirectExpand = directVote !== null && expandReduced && expandReduced.selectedPolicy === "implicit-direct-expand";
+        var isDirectExpand = expandReduced && !!scope.expansionPolicy && expandReduced.selectedPolicy === scope.expansionPolicy;
 
         if (expandResult && expandResult.expand && ev.children && ev.children.length > 0) {
             var expandKids = eligibleChildren(ev.children, {
@@ -356,30 +365,16 @@ Singleton {
                 minScore: expandResult.minScore === undefined ? (expandResult.includeAllChildren ? 0 : 0.25) : expandResult.minScore
             });
 
-            if (isDirectExpand && expandResult.childFilter === "residual-label-contains") {
-                var tf = ev.tokenFlow;
-                var hasResidual = tf && tf.passed && tf.passed.length > 0;
-                if (hasResidual && !expandResult.includeAllChildren) {
-                    var passedTokenTexts = [];
-                    for (var pt = 0; pt < tf.passed.length; pt += 1) {
-                        var ptok = typeof tf.passed[pt] === "string" ? tf.passed[pt] : (tf.passed[pt].raw || tf.passed[pt].normalized || "");
-                        if (ptok) passedTokenTexts.push(ptok.toLowerCase());
-                    }
-                    if (passedTokenTexts.length > 0) {
-                        expandKids = expandKids.filter(function(c) {
-                            var label = c.node && c.node.label || "";
-                            if (!label) return false;
-                            var labelLow = label.toLowerCase();
-                            for (var pti = 0; pti < passedTokenTexts.length; pti += 1) {
-                                if (labelLow.indexOf(passedTokenTexts[pti]) >= 0) return true;
-                            }
-                            return false;
-                        });
-                    }
+            if (isDirectExpand && expandResult.childFilter === "residual-evidence") {
+                var residual = scope.residualTokens;
+                // Do not reinterpret labels or fall back to all descendants
+                // when refinement has no supporting evidence.
+                function coversResidual(child) {
+                    var covered = TakeoverEngine.coveredTokens(child, residual);
+                    if (covered.some(function(token) { return residual.indexOf(token) >= 0; })) return true;
+                    return (child.children || []).some(coversResidual);
                 }
-                if (expandKids.length === 0 && hasResidual && !expandResult.includeAllChildren) {
-                    expandKids = eligibleChildren(ev.children, { minScore: 0 });
-                }
+                expandKids = expandKids.filter(coversResidual);
             }
 
             if (!isDirectExpand && expandResult.maxChildren !== undefined) {
@@ -392,7 +387,7 @@ Singleton {
                     expandShowParent = false;
 
                 if (isDirectExpand && expandResult.promoteSingleResidual) {
-                    var hasResidual = ev.tokenFlow && ev.tokenFlow.passed && ev.tokenFlow.passed.length > 0;
+                    var hasResidual = scope.mode === "refine";
                     if (hasResidual && expandKids.length === 1) {
                         DecisionTrace.final(ev, ctx, "expand", { promote: true, child: 1, minScore: expandResult.minScore }, [{ code: "expand_promote", text: "Single residual match promotes child" }]);
                         return _d({
@@ -418,7 +413,9 @@ Singleton {
         }
 
         if (retainResult && retainResult.retain === false && ev.children && ev.children.length > 0) {
-            var retainKids = eligibleChildren(ev.children, { includeAllChildren: true });
+            // Hiding a parent does not grant visibility to all of its children.
+            var retainKids = eligibleChildren(ev.children, { includeAllChildren: !!(ctx.query && ctx.query.isEmpty),
+                minScore: Number(ctx.visibilityThreshold === undefined ? 0.18 : ctx.visibilityThreshold) });
             DecisionTrace.final(ev, ctx, "retain", { retain: false, children: retainKids.length }, [{ code: "retain_suppress", text: "Retain suppressed parent, flattening " + retainKids.length + " children" }]);
             return _d({
                 placement: "flattened",
@@ -503,20 +500,10 @@ Singleton {
         }
     }
 
-    function buildChildTree(ev, currentDepth, maxDepth, includeAllChildren) {
-        if (maxDepth <= 0 || !ev.children) return [];
-        return buildChildRows(ev.children, currentDepth, maxDepth, includeAllChildren);
-    }
-
-    function buildChildRows(children, currentDepth, maxDepth, includeAllChildren) {
-        if (maxDepth <= 0 || !children) return [];
-        var filtered = children.filter(function(c) {
-            return c.allowed && c.node.kind !== "backend" && (includeAllChildren || c.visible || c.score >= 0.02);
-        });
-        return filtered.map(function(child) {
-            var grandChildren = buildChildTree(child, currentDepth + 1, maxDepth - 1, includeAllChildren);
-            return { ev: child, depth: currentDepth + 1, children: grandChildren };
-        });
+    function planNestedChildren(children, depth, maxDepth, includeAllChildren, ctx) {
+        return NestedPresentation.plan(children, depth, maxDepth, !!includeAllChildren, false,
+            child => decidePlacement(child,ctx),
+            (child,decision) => DecisionTrace.placement(child,ctx,decision));
     }
 
     function toDebug(shapedResult) {

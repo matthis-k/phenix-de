@@ -1,0 +1,51 @@
+name: QML review inventory
+on:
+  pull_request:
+    paths:
+      - 'configs/phenix-shell/**'
+      - '.github/workflows/qml-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          repository: TheQtCompanyRnD/agent-skills
+          ref: 6b14b705c2cda548cf7d40d0473320ffea5bb642
+          path: .qt-agent-skills
+          persist-credentials: false
+      - name: Run official Qt QML diagnostic
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/qml-review"
+          find configs/phenix-shell -name '*.qml' -type f | LC_ALL=C sort > "$RUNNER_TEMP/qml-review/files.txt"
+          code=0
+          python3 .qt-agent-skills/skills/qt-qml-review/references/lint-scripts/qt_qml_lint.py --json --files-from=- < "$RUNNER_TEMP/qml-review/files.txt" > "$RUNNER_TEMP/qml-review/findings.json" || code=$?
+          if [ "$code" -gt 1 ]; then exit "$code"; fi
+          python3 - "$RUNNER_TEMP/qml-review" <<'PY'
+          import collections, json, pathlib, sys
+          out = pathlib.Path(sys.argv[1])
+          paths = out.joinpath("files.txt").read_text().splitlines()
+          findings = json.loads(out.joinpath("findings.json").read_text())
+          rules = collections.Counter(f["rule"] for f in findings)
+          files = collections.Counter(f["file"] for f in findings)
+          sizes = sorted(((len(pathlib.Path(p).read_text().splitlines()),p) for p in paths),reverse=True)
+          summary = {"qmlFiles":len(paths),"lines":sum(n for n,p in sizes),"findings":len(findings),
+                     "byRule":dict(rules.most_common()),"byFile":dict(files.most_common()),
+                     "largestFiles":[{"lines":n,"path":p} for n,p in sizes[:30]],
+                     "note":"Heuristic findings require review. Not a correctness score."}
+          out.joinpath("summary.json").write_text(json.dumps(summary,indent=2))
+          print(json.dumps(summary,indent=2))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: qml-review
+          path: ${{ runner.temp }}/qml-review

@@ -1,10 +1,8 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
-import QtQml
 import qs.services
 
-Item {
+RowLayout {
     id: root
 
     property string label: ""
@@ -15,38 +13,45 @@ Item {
     property real to: 100
     property real value: 0
     property real stepSize: 1
-    property bool enabled: true
+    property color accentColor: Config.colors.blue
+    readonly property real previewValue: slider.pressed ? slider.value : root.value
 
     signal valueModified(real value)
     signal valueCommitted(real value)
 
-    implicitWidth: layout.implicitWidth
-    implicitHeight: layout.implicitHeight
+    spacing: Config.spacing.xs
+
+    Item {
+        id: iconCell
+        objectName: "iconCell"
+        visible: root.iconName !== ""
+        Layout.preferredWidth: content.implicitHeight
+        Layout.preferredHeight: content.implicitHeight
+        Layout.alignment: Qt.AlignVCenter
+
+        Icon {
+            anchors.centerIn: parent
+            iconName: root.iconName
+            color: root.iconColor
+            implicitSize: Math.min(iconCell.width, iconCell.height) * 0.65
+        }
+    }
 
     ColumnLayout {
-        id: layout
-        anchors.fill: parent
+        id: content
+        Layout.fillWidth: true
         spacing: Config.spacing.xxs
 
         RowLayout {
             Layout.fillWidth: true
             spacing: Config.spacing.xs
 
-            Icon {
-                visible: root.iconName !== ""
-                iconName: root.iconName
-                color: root.iconColor
-                implicitSize: 16
-            }
-
             Text {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
                 text: root.label
                 color: Config.styling.text1
                 font.pixelSize: 13
-            }
-
-            Item {
-                Layout.fillWidth: true
             }
 
             Text {
@@ -57,26 +62,17 @@ Item {
             }
         }
 
-        StyledSlider {
+        ControlledSlider {
             id: slider
+            Accessible.name: root.label
             Layout.fillWidth: true
-            enabled: root.enabled
             from: root.from
             to: root.to
             stepSize: root.stepSize
-
-            Binding {
-                target: slider
-                property: "value"
-                value: root.value
-                when: !slider.pressed
-            }
-
-            onMoved: root.valueModified(value)
-            onPressedChanged: {
-                if (!pressed)
-                    root.valueCommitted(value);
-            }
+            observedValue: root.value
+            accentColor: root.accentColor
+            onValueModified: requested => root.valueModified(requested)
+            onValueCommitted: requested => root.valueCommitted(requested)
         }
     }
 }

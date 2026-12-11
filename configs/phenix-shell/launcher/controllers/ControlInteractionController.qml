@@ -11,21 +11,25 @@ QtObject {
     function _refreshSwitchResult(result, action) {
         var payload = action && action.payload || {};
         var state = action && action.state !== undefined ? action.state : payload.state;
-        var previous = result ? result.switchState : undefined;
+        if (!result) return;
+        var previous = result.switchState;
+        var next = previous;
         if (state === true || state === false) {
-            result.switchState = state;
+            next = state;
         } else if (action && action.id === "on") {
-            result.switchState = true;
+            next = true;
         } else if (action && action.id === "off") {
-            result.switchState = false;
+            next = false;
         } else if (state === null || (action && action.id === "toggle")) {
-            result.switchState = result.switchState === true ? false : true;
+            next = previous !== true;
         }
-        tracer.info("refreshSwitchResult", function() { return { resultId: result ? result.id || result.nodeId || "" : "", actionId: action ? action.id || "" : "", payloadState: state, previousState: previous, nextState: result ? result.switchState : undefined }; });
+        tracer.info("refreshSwitchResult", function() { return { resultId: result ? result.id || result.nodeId || "" : "", actionId: action ? action.id || "" : "", payloadState: state, previousState: previous, nextState: next }; });
         if (root.controller) {
             var key = result && root.controller.rowKey(result);
-            root.controller.navigation.patchRow(key, { switchState: result.switchState });
+            root.controller.navigation.patchRow(key, { switchState: next });
         }
+        if (root.controller && root.controller.fixtureEnvironment)
+            return;
         Qt.callLater(function() {
             if (root.controller && typeof root.controller.searchRequested === "function")
                 root.controller.searchRequested(root.controller.query, root.controller.generation);

@@ -157,20 +157,8 @@ Singleton {
         var suppressActions = !!decision.suppressParentActions;
         var reason = "";
 
-        var takeoverDecision = decision.takeover && decision.takeover.decision;
-        if (takeoverDecision && takeoverDecision.accepted) {
-            retainParent = takeoverDecision.retainParent !== false;
-            suppressActions = !!takeoverDecision.suppressParentActions;
-            reprMode = takeoverDecision.representation || "keep-parent";
-            reason = "takeover: " + (takeoverDecision.reason || "accepted");
-            return {
-                mode: reprMode,
-                retainParent: retainParent,
-                suppressParentActions: suppressActions,
-                reason: reason
-            };
-        }
-
+        // Takeover is an input to shaping, not a second authority over its
+        // final representation. In particular nesting may override takeover.
         switch (mode) {
         case "flatten-all-children":
             reprMode = "flatten-children";

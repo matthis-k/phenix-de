@@ -13,7 +13,10 @@ DashboardSection {
 
     showDetailToggle: root.detailedDelegate !== null
 
+    readonly property var loadedDelegate: delegateLoader.item
     readonly property Component activeDelegate: {
+        if (!root.domainVisible || !root.observation.shown)
+            return null;
         if (root.detailed)
             return root.detailedDelegate || root.promotedDelegate || root.overviewDelegate;
 
@@ -40,6 +43,7 @@ DashboardSection {
     }
 
     Loader {
+        id: delegateLoader
         active: root.activeDelegate !== null
         sourceComponent: root.activeDelegate
         visible: active

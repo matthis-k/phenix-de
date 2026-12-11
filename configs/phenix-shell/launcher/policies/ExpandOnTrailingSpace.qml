@@ -10,7 +10,7 @@ QtObject {
     readonly property var prof: Profiler.scope("policy.expandOnTrailingSpace", { category: "policy" })
 
     function policyApply(childEval, parentEval, ctx, specArgs) {
-        if (ctx.query.lastTokenEmpty) {
+        if (ScopeContinuation.forEvaluation(parentEval, ctx).mode === "explore") {
             tracer.trace("policyApply", function() { return { policyId: policyId, reason: "last token empty", result: true }; });
             return true;
         }

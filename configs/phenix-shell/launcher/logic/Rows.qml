@@ -45,7 +45,8 @@ Singleton {
             var row = rows[i];
             var children = row && row.children || [];
             var contextOnly = isContextOnly(row);
-            if (row && (!isSelectable(row, queryInfo) || contextOnly) && children.length > 0) {
+            var retainedGroup = row && row.placement === "nested-group" && !contextOnly;
+            if (row && !retainedGroup && (!isSelectable(row, queryInfo) || contextOnly) && children.length > 0) {
                 var promoted = promoteContainerRows(children, queryInfo);
                 for (var pi = 0; pi < promoted.length; pi += 1)
                     out.push(shiftRowDepth(promoted[pi], (row.depth || 0) - (promoted[pi].depth || 0)));
@@ -115,7 +116,11 @@ Singleton {
             if (switchDelta !== 0) return switchDelta;
             var structuralDepthDelta = structuralDepth(a) - structuralDepth(b);
             if (structuralDepthDelta !== 0) return structuralDepthDelta;
-            return effectiveMatchDepth(a) - effectiveMatchDepth(b);
+            var matchDelta = effectiveMatchDepth(a) - effectiveMatchDepth(b);
+            if (matchDelta !== 0) return matchDelta;
+            var aTitle = String(a.title || ""), bTitle = String(b.title || "");
+            return aTitle.length - bTitle.length || aTitle.localeCompare(bTitle)
+                || String(a.id || a.nodeId || "").localeCompare(String(b.id || b.nodeId || ""));
         });
     }
 

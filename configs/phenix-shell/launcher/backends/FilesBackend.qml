@@ -1,315 +1,169 @@
+import QtQml
 import QtCore
+import Quickshell
 import Quickshell.Io
 import qs.services
 import "../logic/"
 import "../logic/EvaluationProfiles.js" as EvalProfiles
 
-ProcessBackendBase {
+StreamingBackendBase {
     id: root
-
-    readonly property var tracer: Logger.scope("backend.files", { category: "backend" })
-    readonly property var prof: Profiler.scope("backend.files", { category: "backend" })
-
+    readonly property var tracer: Logger.scope("backend.files", {category:"backend"})
     property FileQueryParser fileQueryParser: FileQueryParser {}
-    property FilePathResolver filePathResolver: FilePathResolver {}
-    property string searchRoot: StandardPaths.writableLocation(StandardPaths.HomeLocation).toString().replace("file://", "")
-    property var lazyNodeCache: ({})
-    property var lazyScanPath: ""
-    property var lazyScanCallback: null
-
-    readonly property var fixtureFileList: TestMode.isActive ? (loadFixtureFiles() || []) : []
-
-    function loadFixtureFiles() {
-        try {
-            var path = TestMode.fixturePath("FILES");
-            if (!path) return [];
-            var data = TestMode.loadFixtureSync(path);
-            return Array.isArray(data) ? data : [];
-        } catch (e) {
-            return [];
-        }
-    }
-
-    function fixtureRootNode(queryText) {
-        var list = root.fixtureFileList || [];
-        var children = list.map(function(f, i) {
-            return root.nodeForPath(f.path, i, f.name, null, null, true);
-        });
-        return root.backendRootDto(children, {
-            subtitle: qsTr("Fixture results (%1)").arg(children.length),
-            evaluationProfile: EvalProfiles.fileProfile()
-        });
-    }
+    property string searchRoot: TestMode.isActive && Quickshell.env("PHENIX_SHELL_FILE_ROOT")
+        ? Quickshell.env("PHENIX_SHELL_FILE_ROOT")
+        : StandardPaths.writableLocation(StandardPaths.HomeLocation).toString().replace("file://", "")
+    property var currentRequest: null
+    property int nextRequestId: 0
 
     category: qsTr("Files")
-
     backendId: "files"
     name: qsTr("Files")
-    helpDescription: qsTr("Search files from home")
+    helpDescription: qsTr("Browse directories and search filenames")
     helpIcon: "folder"
     helpPrefixes: ["@file", "@files"]
     priority: 60
-    maxResults: 5
+    maxResults: 128
     routes: [
-        { pattern: "^@files?\\s+(.*)", priority: 60, combine: "exclusive", afterEmpty: "stop" },
-        { pattern: "^~?/(.*)", priority: 60, combine: "exclusive", afterEmpty: "stop" }
+        { prefix: "@file", priority: 60, combine: "exclusive", afterEmpty: "stop" },
+        { prefix: "@files", priority: 60, combine: "exclusive", afterEmpty: "stop" },
+        { pattern: "^~(?:$|[ /].*)", priority: 60, combine: "exclusive", afterEmpty: "stop" },
+        { pattern: "^/(.*)", priority: 60, combine: "exclusive", afterEmpty: "stop" },
+        { pattern: "^file://(.*)", priority: 60, combine: "exclusive", afterEmpty: "stop" }
     ]
 
-    property Process lazyScanner: Process {
-        stdout: StdioCollector {
-            waitForEnd: true
-            onStreamFinished: {
-                var path = root.lazyScanPath;
-                var cb = root.lazyScanCallback;
-                root.lazyScanPath = "";
-                root.lazyScanCallback = null;
-                if (cb) {
-                    var nodes = root.parseDirectoryOutput(text, path);
-                    root.lazyNodeCache[path] = nodes;
-                    cb(nodes);
-                }
-            }
-        }
-        onExited: function(code) {
-            if (code !== 0 && root.lazyScanCallback) {
-                var cb = root.lazyScanCallback;
-                root.lazyScanPath = "";
-                root.lazyScanCallback = null;
-                cb([]);
-            }
-        }
-    }
-
-    function scanDirectory(path, callback) {
-        tracer.debug("scanDirectory", function() { return { path: path, cached: !!root.lazyNodeCache[path] }; });
-        if (root.lazyNodeCache[path]) {
-            Qt.callLater(function() { callback(root.lazyNodeCache[path]); });
-            return;
-        }
-        if (root.lazyScanPath === path) return;
-        root.lazyScanPath = path;
-        root.lazyScanCallback = callback;
-        root.lazyScanner.exec({ command: ["fd", ".", path, "--absolute-path", "--max-depth", "1", "--printf", "%p|%y\n"] });
-    }
-
-    function parseDirectoryOutput(text, dirPath) {
-        var lines = (text || "").trim().split("\n").filter(function(l) { return l.length > 0; });
-        return lines.map(function(line, idx) {
-            var parts = line.split("|");
-            var fpath = parts[0] || "";
-            var type = parts[1] || "";
-            return root.nodeForPath(fpath, idx, undefined, undefined, undefined, type === "d");
-        });
+    function planFor(raw) {
+        var ctx = controller ? controller.searchOptions() : {};
+        return fileQueryParser.discoveryPlan(raw, searchRoot, ctx);
     }
 
     function shouldParticipate(rawQuery, directive, query) {
-        const raw = String(rawQuery || "").trim();
+        return !!planFor(rawQuery);
+    }
 
-        if (directive && directive.active && directive.backendIds && directive.backendIds.indexOf(root.backendId) >= 0)
-            return true;
+    function cancelSearch(query, generation) {
+        var request = currentRequest;
+        currentRequest = null;
+        if (request) {
+            request.callback = null;
+            request.running = false;
+        }
+        activeQuery = "";
+        activeGeneration = 0;
+    }
 
-        if (raw[0] === "/" || raw[0] === "~" || raw.indexOf("file://") === 0 || /^@files?(\s|$)/.test(raw))
-            return true;
+    function resultsAsync(query, callback) {
+        cancelSearch(activeQuery, activeGeneration);
+        var plan = planFor(query);
+        if (!plan) { callback({op:"complete",done:true,status:"complete"}); return; }
+        if (TestMode.isActive && Quickshell.env("PHENIX_SHELL_FILE_TEST_DELAY_MS"))
+            plan.testDelay = Number(Quickshell.env("PHENIX_SHELL_FILE_TEST_DELAY_MS")) / 1000;
+        var worker = decodeURIComponent(Qt.resolvedUrl("../worker/file_discovery.py").toString().replace(/^file:\/\//, ""));
+        var request = workerComponent.createObject(root, {
+            requestId: ++nextRequestId, callback: callback, queryText: query
+        });
+        if (!request) { callback({op:"complete",done:true,status:"failed",progress:{message:"Cannot start discovery"}}); return; }
+        currentRequest = request;
+        beginSearch(query, controller ? controller.generation : 0);
+        request.exec({command:["python3", "-u", worker, JSON.stringify(plan)]});
+    }
 
-        var result = raw.indexOf("~ ") === 0 && raw.length > 2;
-        tracer.trace("shouldParticipate", function() { return { rawQuery: rawQuery, result: result }; });
-        return result;
+    function receiveEvent(request, event) {
+        if (currentRequest !== request || !request.callback || request.finished) return;
+        var callback = request.callback;
+        if (event.done) {
+            request.finished = true;
+            request.callback = null;
+            currentRequest = null;
+            finishSearch(request.queryText, activeGeneration);
+        }
+        callback(event);
+    }
+
+    property Component workerComponent: Component {
+        Process {
+            id: request
+            property int requestId: 0
+            property var callback: null
+            property string queryText: ""
+            property bool finished: false
+            stdout: SplitParser {
+                onRead: function(data) {
+                    try {
+                        var event = JSON.parse(data);
+                        root.receiveEvent(request, event);
+                    } catch (error) {
+                        root.receiveEvent(request, {op:"complete",done:true,status:"failed",
+                            progress:{message:"Invalid discovery event: " + error}});
+                        request.running = false;
+                    }
+                }
+            }
+            onExited: function(exitCode, exitStatus) {
+                Qt.callLater(function() {
+                    if (!request.finished && root.currentRequest === request)
+                        root.receiveEvent(request, {op:"complete",done:true,status:"failed",
+                            progress:{message:"Discovery exited without completion (" + exitCode + ")"}});
+                    request.destroy();
+                });
+            }
+        }
     }
 
     function rootNode(query, context) {
-        const rawQuery = context && context.directive && context.directive.active ? context.directive.raw : (query ? query.raw : "");
-        tracer.debug("rootNode", function() { return { rawQuery: rawQuery, testMode: TestMode.isActive }; });
-        if (!shouldParticipate(rawQuery, context ? context.directive : null, query))
-            return null;
-
-        if (TestMode.isActive)
-            return root.fixtureRootNode(rawQuery);
-
-        var parsed = root.fileQueryParser.parseFileQuery(rawQuery);
-
-        if (parsed.mode === "path-explore" || parsed.mode === "mixed" || parsed.mode === "direct-path") {
-            var result = buildExploreResults(parsed);
-            print("FILES BACKEND: path-explore result children=" + (result ? (result.children || []).length : 0) + " mode=" + parsed.mode + " path=" + parsed.concretePath);
-            return result;
-        }
-
-        if (parsed.mode === "flat-search") {
-            var result = buildFlatSearchResults(parsed, query, context);
-            print("FILES BACKEND: flat-search result children=" + (result ? (result.children || []).length : 0));
-            return result;
-        }
-
-        print("FILES BACKEND: no matching mode=" + parsed.mode);
-        return null;
-    }
-
-    function buildExploreResults(parsed) {
-        tracer.debug("buildExploreResults", function() { return { mode: parsed.mode, concretePath: parsed.concretePath }; });
-        var children = [];
-        if (parsed.concretePath) {
-            var home = StandardPaths.writableLocation(StandardPaths.HomeLocation).toString().replace("file://", "");
-            var display = parsed.concretePath.replace(home, "~");
-            var resolution = root.filePathResolver.resolveFileQuery(parsed, root.maxResults);
-
-            var nodeOpts = {
-                id: "file:" + parsed.concretePath,
-                kind: parsed.isDirectory !== false ? "directory-result" : "file-result",
-                label: parsed.concretePath.split("/").pop(),
-                subtitle: display,
-                path: parsed.concretePath,
-                keywords: [parsed.concretePath, parsed.concretePath.split("/").pop()],
-                showWhenQueryEmpty: true
-            };
-
-            if (resolution && resolution.resolution) {
-                nodeOpts.meta = {
-                    path: parsed.concretePath,
-                    fileResolution: resolution.resolution
-                };
-                if (resolution.resolution.unresolvedTokens && resolution.resolution.unresolvedTokens.length > 0)
-                    nodeOpts.subtitle = display + " (? " + resolution.resolution.unresolvedTokens.map(function(t) { return t.raw; }).join(" ") + ")";
-                if (resolution.resolution.alternatives && resolution.resolution.alternatives.length > 0)
-                    nodeOpts.alternatives = resolution.resolution.alternatives;
-            }
-
-            children.push(root.nodeDto(nodeOpts));
-        }
-
-        return root.backendRootDto(children, {
-            subtitle: "Path Explorer",
-            evaluationProfile: EvalProfiles.fileProfile()
+        var raw = context && context.directive ? context.directive.raw : query && query.raw || "";
+        if (!planFor(raw)) return null;
+        var children = root.compositeQuery === raw ? compositeResults.map(nodeForResult) : [];
+        return backendRootDto(children, {
+            behavior: {providerDiscovery:true},
+            subtitle: qsTr("Filesystem discovery")
         });
     }
 
-    function buildFlatSearchResults(parsed, query, context) {
-        tracer.debug("buildFlatSearchResults", function() { return { mode: parsed.mode, hasDirective: !!(context?.directive?.active) }; });
-        const rawQuery = context && context.directive && context.directive.active ? context.directive.raw : (query ? query.raw : "");
-        const pathQuery = expandHome(fileQueryText(rawQuery));
-        const seenPaths = {};
-        const children = [];
-
-        var resolution = root.filePathResolver.resolveFileQuery(parsed, root.maxResults);
-
-        if (pathQuery.length > 0) {
-            const parts = pathQuery.split("/");
-            const filename = parts[parts.length - 1] || "";
-            const looksLikeDir = filename.indexOf(".") === -1;
-            var node = nodeForPath(pathQuery, 0, undefined, undefined, undefined, looksLikeDir);
-            if (resolution && resolution.resolution)
-                node.meta = node.meta || {}, node.meta.fileResolution = resolution.resolution;
-            children.push(node);
-            seenPaths[pathQuery] = true;
-        }
-
-        (root.compositeResults || []).forEach(function(result, index) {
-            const metadata = result.metadata || {};
-            const path = metadata.path || result.subtitle || result.title || "";
-            if (!path || seenPaths[path])
-                return;
-            seenPaths[path] = true;
-            children.push(nodeForPath(path, index + 1, result.title, result.subtitle, result.icon));
+    function nodeForResult(item) {
+        var meta = Object.assign({}, item.metadata || {});
+        var path = meta.path || "";
+        var directory = meta.isDirectory === true;
+        if (directory) meta.replaceQuery = displayPath(path).replace(/\/$/, "") + "/";
+        var action = directory
+            ? actionDto("browse", qsTr("Browse"), {path:path,actionId:"browse",replaceQuery:meta.replaceQuery})
+            : actionDto("open", qsTr("Open"), {path:path,actionId:"open"});
+        action.default = true;
+        var actions = [action];
+        if (directory) actions.push(actionDto("open", qsTr("Open"), {path:path,actionId:"open"}));
+        else actions.push(actionDto("open-folder",qsTr("Open Folder"),{path:path,actionId:"open-folder"}));
+        actions.push(actionDto("copy-path",qsTr("Copy Path"),{path:path,actionId:"copy-path"}));
+        var parentPath = path.slice(0,path.lastIndexOf("/")) || "/";
+        return nodeDto({
+            id: item.id, kind: directory ? "directory-result" : "file-result",
+            label: item.title, subtitle: displayPath(path), icon: directory ? "folder" : iconForPath(path),
+            path: path, showWhenQueryEmpty: true,
+            evaluationProfile: EvalProfiles.leafProfile({strategies:[],evidence:["provider-discovery"]}),
+            behavior:{displayPolicy:{contextLabel:displayPath(parentPath)}},
+            actionList:actions,
+            meta:meta
         });
-
-        return root.backendRootDto(children, {
-            subtitle: root.compositeQuery ? qsTr("Results for %1").arg(root.compositeQuery) : root.helpDescription,
-            evaluationProfile: EvalProfiles.fileProfile()
-        });
-    }
-
-    function nodeForPath(path, index, title, subtitle, icon, isDir) {
-        const parts = path.split("/");
-        const label = title || parts[parts.length - 1] || path;
-        var opts = {
-            id: "file:" + path,
-            kind: isDir ? "directory-result" : "file-result",
-            label: label,
-            subtitle: subtitle || displayPath(path),
-            icon: icon || iconForPath(path),
-            path: path,
-            keywords: [path, label],
-            showWhenQueryEmpty: true,
-            usageCount: Math.max(0, root.maxResults - index),
-            lastUsedDaysAgo: 9999,
-            actionList: [
-                root.actionDto("open", qsTr("Open", "action: open file"), { path: path, actionId: "open" }),
-                root.actionDto("open-folder", qsTr("Open Folder"), { path: path, actionId: "open-folder" }),
-                root.actionDto("copy-path", qsTr("Copy Path"), { path: path, actionId: "copy-path" })
-            ],
-            meta: { path: path }
-        };
-        if (isDir) {
-            opts.children = root.lazyNodeCache[path] || [];
-            opts.lazy = opts.children.length === 0;
-        }
-        return root.nodeDto(opts);
-    }
-
-    function buildCommand(queryText) {
-        const text = fileQueryText(queryText);
-        if (!text)
-            return [];
-
-        const path = text[0] === "/" || text[0] === "~" ? expandHome(text) : root.searchRoot + "/" + text;
-        const slash = path.lastIndexOf("/");
-        const folder = slash > 0 ? path.slice(0, slash) : "/";
-        const name = slash >= 0 ? path.slice(slash + 1) : path;
-        return ["fd", "--absolute-path", "--max-results", root.maxResults.toString(), name || ".", folder];
-    }
-
-    function fileQueryText(queryText) {
-        const text = String(queryText || "").trim();
-        if (text.indexOf("file://") === 0)
-            return text.slice(7);
-        return text.replace(/^@files?(\s+|$)/, "").trim();
-    }
-
-    function parseOutput(text, queryText) {
-        const lines = (text || "").trim().split("\n").filter(line => line.length > 0);
-        return lines.slice(0, root.maxResults).map((line, index) => resultForPath(line, index));
-    }
-
-    function expandHome(path) {
-        if (path === "~")
-            return StandardPaths.writableLocation(StandardPaths.HomeLocation).toString().replace("file://", "");
-        if (path.indexOf("~/") === 0)
-            return StandardPaths.writableLocation(StandardPaths.HomeLocation).toString().replace("file://", "") + path.slice(1);
-        return path;
     }
 
     function displayPath(path) {
-        const home = StandardPaths.writableLocation(StandardPaths.HomeLocation).toString().replace("file://", "");
-        if (path === home)
-            return "~";
-        return path.indexOf(home + "/") === 0 ? "~" + path.slice(home.length) : path;
+        if (path === searchRoot) return "~";
+        return path.indexOf(searchRoot + "/") === 0 ? "~" + path.slice(searchRoot.length) : path;
     }
 
     function iconForPath(path) {
-        if (/\.nix$/.test(path))
-            return "text-x-nix";
-        if (/\.(png|jpe?g|webp|svg)$/.test(path))
-            return "image-x-generic";
-        if (/\.(mp4|mkv|webm)$/.test(path))
-            return "video-x-generic";
-        if (/\.(mp3|flac|ogg|wav)$/.test(path))
-            return "audio-x-generic";
+        if (/\.(png|jpe?g|webp|svg|gif)$/i.test(path)) return "image-x-generic";
+        if (/\.(mp4|mkv|webm|mov)$/i.test(path)) return "video-x-generic";
+        if (/\.(mp3|flac|ogg|wav)$/i.test(path)) return "audio-x-generic";
+        if (/\.pdf$/i.test(path)) return "application-pdf";
         return "text-x-generic";
-    }
-
-    function resultForPath(path, index) {
-        const parts = path.split("/");
-        const title = parts[parts.length - 1] || path;
-
-        return {
-            id: "file:" + path,
-            title: title,
-            subtitle: displayPath(path),
-            icon: iconForPath(path),
-            metadata: { path: path }
-        };
     }
 
     function activate(result, action) {
         tracer.info("activate", function() { return { path: result?.metadata?.path || action?.payload?.path, actionId: action?.id }; });
+        if (action && action.id === "browse" && controller && action.payload && action.payload.replaceQuery) {
+            controller.queryReplacementRequested(action.payload.replaceQuery);
+            return;
+        }
         if (TestMode.isActive) {
             print("FILES BACKEND: test mode, skipping file activation");
             return;

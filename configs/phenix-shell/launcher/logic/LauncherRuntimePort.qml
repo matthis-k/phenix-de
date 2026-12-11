@@ -54,6 +54,8 @@ QtObject {
         controller.navigation.patchRow(key, {
             control: Object.assign({}, target.control, { value: Number(value) })
         });
+        if (controller.fixtureEnvironment)
+            return true;
         Qt.callLater(function() {
             if (controller && typeof controller.searchRequested === "function")
                 controller.searchRequested(controller.query, controller.generation);

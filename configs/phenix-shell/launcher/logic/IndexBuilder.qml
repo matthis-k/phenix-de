@@ -158,6 +158,13 @@ Singleton {
             collectIndexHitsCapped(index.compactPrefix, compactToken, marked, capState);
             collectIndexHitsCapped(index.acronym, token, marked, capState);
             collectIndexHitsCapped(index.acronymPrefix, token, marked, capState);
+            // Candidate retrieval must not exclude strategies the scorer supports.
+            if (String(token || "").length >= 3) {
+                var terms = Object.keys(index.terms).sort();
+                for (var si = 0; si < terms.length && capState.hits < capState.cap; si++)
+                    if (terms[si].indexOf(token) >= 0)
+                        collectIndexHitsCapped(index.terms, terms[si], marked, capState);
+            }
             collectFuzzyHitsCapped(index, token, marked, capState);
         }
         return marked;
@@ -167,6 +174,11 @@ Singleton {
         var nodes = map[key] || [];
         for (var i = 0; i < nodes.length; i += 1) {
             if (capState.hits >= capState.cap) return;
+            // A node appears in several indexes (and several query tokens).
+            // Count distinct direct candidates, not duplicate index hits.
+            if (!capState.seen) capState.seen = Object.create(null);
+            if (capState.seen[nodes[i].id]) continue;
+            capState.seen[nodes[i].id] = true;
             capState.hits += 1;
             markNodeFamily(marked, nodes[i], key, capState.query);
         }
@@ -175,9 +187,6 @@ Singleton {
     function collectFuzzyHitsCapped(idx, token, marked, capState) {
         if (String(token || "").length < 4) return;
         var tokenLen = token.length;
-        // Tighter candidate-collection distance: floor(len/4), min 1.
-        // Only catches very close misspellings, not tangentially related words.
-        var maxDist = Math.max(1, Math.floor(tokenLen / 4));
         var fuzzyLimit = capState.fuzzyCap || 12;
         var minLen = Math.max(tokenLen - 2, 3);
         var maxLen = tokenLen + 2;
@@ -190,7 +199,8 @@ Singleton {
                 if (fuzzyLimit <= 0) return;
                 var term = bucket[ti];
                 if (term === token) continue;
-                if (Tokenize.boundedDamerauLevenshtein(token, term, maxDist) > maxDist) continue;
+                var distanceLimit = Tokenize.fuzzyDistanceLimit(token, term);
+                if (distanceLimit <= 0 || Tokenize.boundedDamerauLevenshtein(token, term, distanceLimit) > distanceLimit) continue;
                 fuzzyLimit -= 1;
                 collectIndexHitsCapped(idx.terms, term, marked, capState);
             }
@@ -240,7 +250,7 @@ Singleton {
         markNodeAndAncestors(marked, node);
         var exploration = node && node.behavior && node.behavior.exploration || {};
         if (exploration.descend === false) {
-            if (query && query.lastTokenEmpty)
+            if (ScopeContinuation.requested(query))
                 markPreviewChildren(marked, node, explorationPreviewLimit(node));
             return;
         }

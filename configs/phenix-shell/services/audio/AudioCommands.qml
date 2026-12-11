@@ -12,6 +12,16 @@ QtObject {
 
     signal moveStreamFinished(bool success, string message)
 
+    property Component streamMoveProcess: Component {
+        Process {
+            id: process
+            onExited: function(exitCode, exitStatus) {
+                root.moveStreamFinished(exitCode === 0, exitCode === 0 ? "" : `move stream failed (${exitCode})`);
+                process.destroy();
+            }
+        }
+    }
+
     function setDefaultSink(sink) {
         if (!sink) {
             root.tracer.warn("setDefaultSink.nullSink");
@@ -58,13 +68,14 @@ QtObject {
             return false;
         }
         root.tracer.info("moveStreamTo.executing", function() { return { streamId: stream.id, sinkId: sink.id } });
-        const proc = Qt.createQmlObject("import Quickshell.Io; Process {}", root);
-        proc.command = ["pw-cli", "move-stream", String(stream.id), String(sink.id)];
-        proc.running = true;
-        proc.exited.connect(function(exitCode) {
-            root.moveStreamFinished(exitCode === 0, exitCode === 0 ? "" : `move stream failed (${exitCode})`);
-            proc.destroy();
+        const proc = root.streamMoveProcess.createObject(root, {
+            command: ["pw-cli", "move-stream", String(stream.id), String(sink.id)]
         });
+        if (!proc) {
+            root.moveStreamFinished(false, "Cannot create stream move process");
+            return false;
+        }
+        proc.running = true;
         return true;
     }
 }

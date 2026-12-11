@@ -23,7 +23,8 @@ QtObject {
 
         Launcher.PolicyRegistry.registerNesting("self-group-on-trailing-space", function(ev, ctx, args) {
             var ownMatched = !!(ev && (ev.ownVisible || (ev.ownScore || 0) > 0));
-            var trailing = !!(ctx && ctx.query && ctx.query.lastTokenEmpty);
+            var scope = ScopeContinuation.forEvaluation(ev, ctx);
+            var trailing = scope.mode === "explore";
             var residual = (ev && ev.tokenFlow && ev.tokenFlow.passed) ? ev.tokenFlow.passed.length : 0;
             var isBrowse = ownMatched && trailing && residual === 0;
             return {
@@ -40,9 +41,10 @@ QtObject {
 
         Launcher.PolicyRegistry.registerNesting("self-group-with-matching-children", function(ev, ctx, args) {
             var ownMatched = !!(ev && (ev.ownVisible || (ev.ownScore || 0) > 0));
-            var trailing = !!(ctx && ctx.query && ctx.query.lastTokenEmpty);
+            var scope = ScopeContinuation.forEvaluation(ev, ctx);
+            var trailing = scope.mode === "explore";
             var residual = (ev && ev.tokenFlow && ev.tokenFlow.passed) ? ev.tokenFlow.passed.length : 0;
-            var hasResidualSearch = ownMatched && !trailing && residual > 0;
+            var hasResidualSearch = ownMatched && scope.mode === "refine";
             return {
                 decision: {
                     intent: hasResidualSearch ? "self-group" : "parent-item",
@@ -57,10 +59,11 @@ QtObject {
 
         Launcher.PolicyRegistry.registerNesting("namespace-dynamic-group", function(ev, ctx, args) {
             var ownMatched = !!(ev && (ev.ownVisible || (ev.ownScore || 0) > 0));
-            var trailing = !!(ctx && ctx.query && ctx.query.lastTokenEmpty);
+            var scope = ScopeContinuation.forEvaluation(ev, ctx);
+            var trailing = scope.mode === "explore";
             var residual = (ev && ev.tokenFlow && ev.tokenFlow.passed) ? ev.tokenFlow.passed.length : 0;
             var isBrowse = trailing && residual === 0;
-            var hasResidualSearch = !trailing && residual > 0;
+            var hasResidualSearch = scope.mode === "refine";
             var include;
             if (isBrowse) include = "all";
             else if (hasResidualSearch) include = "matching";
@@ -81,10 +84,11 @@ QtObject {
 
         Launcher.PolicyRegistry.registerNesting("desktop-app-actions", function(ev, ctx, args) {
             var ownMatched = !!(ev && (ev.ownVisible || (ev.ownScore || 0) > 0));
-            var trailing = !!(ctx && ctx.query && ctx.query.lastTokenEmpty);
+            var scope = ScopeContinuation.forEvaluation(ev, ctx);
+            var trailing = scope.mode === "explore";
             var residual = (ev && ev.tokenFlow && ev.tokenFlow.passed) ? ev.tokenFlow.passed.length : 0;
             var isBrowse = trailing && residual === 0;
-            var hasResidualSearch = !trailing && residual > 0;
+            var hasResidualSearch = scope.mode === "refine";
             var include;
             if (isBrowse) include = "all";
             else if (hasResidualSearch) include = "matching";

@@ -1,4 +1,5 @@
 import QtQml
+import "MetricPresentation.js" as Metrics
 
 QtObject {
     id: root
@@ -34,13 +35,6 @@ QtObject {
     readonly property bool exceptional: root.severity >= DashboardObservation.Warning
 
     function severityForPercent(value, warningThreshold, criticalThreshold) {
-        const normalized = Number(value || 0);
-        const warning = Number(warningThreshold !== undefined ? warningThreshold : 75);
-        const critical = Number(criticalThreshold !== undefined ? criticalThreshold : 90);
-        if (normalized >= critical)
-            return DashboardObservation.Critical;
-        if (normalized >= warning)
-            return DashboardObservation.Warning;
-        return DashboardObservation.Normal;
+        return Metrics.severity(value,warningThreshold,criticalThreshold);
     }
 }

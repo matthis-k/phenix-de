@@ -18,22 +18,14 @@ Switch {
     padding: 0
     text: ""
 
-    function syncProgress() {
-        switchProgress = checked ? 1 : 0;
-    }
-
-    onCheckedChanged: syncProgress()
-
-    Component.onCompleted: {
-        syncProgress();
-    }
-
     Animations.SettledShiftBehavior on switchProgress {
     }
 
     indicator: Item {
         implicitWidth: root.implicitWidth
         implicitHeight: root.implicitHeight
+        width: root.availableWidth
+        height: root.availableHeight
 
         Rectangle {
             anchors.fill: parent
