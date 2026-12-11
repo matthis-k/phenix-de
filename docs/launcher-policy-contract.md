@@ -131,3 +131,65 @@ passing desktop replay establishes correct file exploration.
 
 This section is an architecture target, not a claim that the migration or
 the file-browsing replay is implemented.
+
+
+## Incremental scoped discovery (design target)
+
+A resolved search scope is independent of the mechanism used to acquire its
+contents. For filesystem input `~/Documents/`, browse direct children of the
+resolved directory. For `~/Documents/document A`, discover filename matches
+recursively within that directory, ranking exact/direct matches above deeper
+or weaker matches when supported by evidence. Do not search file contents
+unless requested by a distinct policy. Preserve literal spaces in paths and
+filenames. Ambiguous path segments remain explicit alternatives.
+
+Use a generic asynchronous discovery lifecycle for all providers (files,
+network devices, remote services, etc.). A request has an identity, query
+generation and resolved scope. Its ordered events can carry result upserts,
+removals, progress and an explicit terminal outcome (complete, cancelled,
+failed or limited). Partial updates do not finish the request. Terminal
+completion is independent of whether the result set is empty. Progress is
+optional provider data: phase, processed count/unit, optional total, and
+discovered count. A missing total is not zero and must not imply a percentage.
+
+Filesystem acquisition can initially stream fd output rather than buffer it
+until process completion. fd matching output establishes results discovered,
+not files scanned or percentage of the tree traversed. For actual visited
+entry/directory counters, use an instrumented traversal worker; only show a
+determinate percentage if a meaningful denominator is available. Avoid a
+pre-scan solely to compute a progress bar. Search budgets, ignore/hidden-file
+policy and inaccessible directories must be accounted for; hitting a result
+limit is not equivalent to exhaustive completion. No symlink traversal outside
+the chosen scope by default.
+
+Publish the first useful results promptly, batch subsequent updates (initial
+target 30–80 ms, subject to measurement), retain stable result IDs and preserve
+the active selection when rows reorder. Cancel stale generations and discard
+their late events. Progress-only events should not trigger a complete
+evaluation/ranking pass. Scope-stable enumeration may be reused across
+query refinements if complete or explicitly identified as partial; never use
+a capped previous match set as the whole search corpus.
+
+Presentation: a small activity indicator next to the active scope, optionally
+a count of matches; expose exact counts, visited directories/entries and
+elapsed time on focus/hover or details. Keep previously found results usable
+during discovery. No fake percentage for an unknown total; no indefinite
+spinner after a terminal event.
+
+Migration blockers in the current implementation:
+- ProcessBackendBase collects stdout with waitForEnd=true and sends one reset.
+- StreamingBackendBase applies reset/clear, but no incremental upsert/remove
+  operation despite maintaining stable-ID storage.
+- LauncherSearchSession marks every async callback as completed and clears
+  pending state; split nonterminal updates from terminal completion.
+- FilesBackend caps fd results at five and the test fixture bypasses actual
+  discovery; do not describe this as exhaustive scanning or live progress.
+
+Acceptance: isolate a filesystem fixture with nested directories and spaces
+in names, deliver a known first result before completion, then additional
+results, verify stable selection through reorder, cancel a query mid-scan,
+discard late updates, and verify accurate unknown-total progress, empty
+completion, failure and limited-result states. Include seeded directory
+layouts and native screenshot scenarios.
+
+This section is a design contract, not implemented streaming behavior.
