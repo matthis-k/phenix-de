@@ -45,7 +45,8 @@ Singleton {
             var row = rows[i];
             var children = row && row.children || [];
             var contextOnly = isContextOnly(row);
-            if (row && (!isSelectable(row, queryInfo) || contextOnly) && children.length > 0) {
+            var retainedGroup = row && row.placement === "nested-group" && !contextOnly;
+            if (row && !retainedGroup && (!isSelectable(row, queryInfo) || contextOnly) && children.length > 0) {
                 var promoted = promoteContainerRows(children, queryInfo);
                 for (var pi = 0; pi < promoted.length; pi += 1)
                     out.push(shiftRowDepth(promoted[pi], (row.depth || 0) - (promoted[pi].depth || 0)));

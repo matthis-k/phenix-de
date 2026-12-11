@@ -129,6 +129,7 @@ Singleton {
             ctx._evidenceTrace = {};
             ctx._scoreTrace = {};
             ctx._policyTrace = {};
+            ctx._decisionTrace = {};
         }
 
         var active = null;

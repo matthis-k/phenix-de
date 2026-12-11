@@ -10,6 +10,7 @@ import "PolicyChain.qml"
 import "DecisionDecider.qml"
 import "PresentationContext.qml"
 import "IntentProjection.qml"
+import "DecisionTrace.qml"
 
 Singleton {
     readonly property var prof: Profiler.scope("launcher.renderedRows", { category: "launcher" })
@@ -147,8 +148,16 @@ Singleton {
             displayPolicy = displayPolicyFor(node);
         }
 
+        // A structural decision to keep a context-only parent is authoritative.
+        // Neither the default-action policy nor switch intent may reintroduce
+        // an executable parent when the result is an ambiguous child group.
+        if (options.suppressParentActions === true) {
+            suppressOwnActions = true;
+            action = null;
+            selectedAction = null;
+        }
         var sourceActions = suppressOwnActions ? [] : (node.actionList || []).slice();
-        if (node.switchActions) {
+        if (node.switchActions && !suppressOwnActions) {
             sourceActions = [node.switchActions.toggle, node.switchActions.on, node.switchActions.off].filter(Boolean);
         }
         var actions = copyActionList(sourceActions, action);
@@ -174,7 +183,7 @@ Singleton {
         // A projected action uses the app's row identity. Render the owning
         // application explicitly; otherwise all "Private Window" rows look alike.
         if (intentRow && intentRow.subjectSelected) {
-            breadcrumbs = chain.map(function(ancestor) { return ancestor.label || ancestor.id; });
+            breadcrumbs = PresentationContext.dedupeAdjacent(chain.map(function(ancestor) { return ancestor.label || ancestor.id; }));
             breadcrumbText = breadcrumbs.join(" > ");
         }
         var projectedIcon = intentRow ? intentRow.icon : node.icon;
@@ -248,8 +257,8 @@ Singleton {
             children: visibleChildren,
             switchActions: suppressOwnActions ? null : copySwitchActions(node.switchActions, action),
             defaultAction: defaultActionMetadata,
-            switchState: node.switchState === undefined ? null : node.switchState,
-            control: node.control || null,
+            switchState: suppressOwnActions || node.switchState === undefined ? null : node.switchState,
+            control: suppressOwnActions ? null : node.control || null,
             presentation: node.presentation || null,
             presentationContext: PresentationContext.toDebug(presCtx),
             metadata: copyMetadata(node.meta, node, action),
@@ -279,6 +288,28 @@ Singleton {
             row.recipes = row.recipes || {};
         if (hasReplaceQuery && row.recipes && !row.recipes.complete)
             row.recipes.complete = [["edit-query", { mode: "replace", from: "metadata.replaceQuery" }]];
+
+        // Serialize the effective action, not the pre-projection prediction.
+        // The row key remains the visual slot; the action owner may be a child.
+        var effectiveOwnerId = action ? node.id : "";
+        if (action && selectedAction && selectedAction.role === "takeover-default" && takeoverDec)
+            effectiveOwnerId = takeoverDec.defaultActionOwnerId || effectiveOwnerId;
+        if (row.semantics) {
+            row.semantics = Object.assign({}, row.semantics, { action: {
+                selectedOwnerId: node.id,
+                defaultActionOwnerId: effectiveOwnerId,
+                actionId: action ? action.id : "",
+                reason: suppressOwnActions ? "parent action suppressed by representation" :
+                    (selectedAction && (selectedAction.reasons || []).join("; ") || "resolved row action")
+            } });
+        }
+        var actionDecision = { slotId: slotNode.id, ownerId: effectiveOwnerId,
+            actionId: action ? action.id : "", suppressed: suppressOwnActions,
+            executable: row.canExecuteNow, requiresConfirmation: row.needsConfirmation };
+        DecisionTrace.final(ev, ctx, "defaultAction", actionDecision,
+            [{ code: "effective_row_action", text: "Resolved action on the rendered row" }]);
+        if (ctx._decisionTrace && ctx._decisionTrace[slotNode.id])
+            ctx._decisionTrace[slotNode.id].defaultAction = { value: actionDecision, reasons: [] };
 
         return row;
     }

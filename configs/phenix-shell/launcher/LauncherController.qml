@@ -59,6 +59,7 @@ Item {
     property alias resultView: navigation.resultView
     property alias activeNodeKey: navigation.activeNodeKey
 
+    signal inputFocusRequested()
     signal queryReplacementRequested(string text)
     signal queryUpdateRequested(string text)
     signal resetRequested()

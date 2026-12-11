@@ -101,6 +101,7 @@ Rectangle {
             root.controller.treeVisualRow = root.row;
             root.controller.currentTreeKey = root.key;
             root.controller.activeNodeKey = root.key;
+            root.controller.inputFocusRequested();
         }
     }
     color: "transparent"

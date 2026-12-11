@@ -88,3 +88,28 @@ Depth remains flat and opaque:
 - surface2: pressed or strong selection.
 
 Accent colors are semantic rather than decorative. Warning, critical, connected, Bluetooth, and special-mode colors mean the same thing on Overview and dedicated pages.
+
+## Information density and interaction consistency
+
+Phenix Shell keeps its existing compact Catppuccin identity rather than adopting
+Canvas's Material components. Share semantic accents and behavior, not identical
+widget styling. Prefer a recognizable icon plus a compact state/trend graphic
+for monitoring: GPU/CPU load, memory, battery and connectivity. Keep exact
+values available on hover or keyboard focus and on detailed pages. Never hide
+critical states, unavailable data, or the meaning of an ambiguous icon. Use
+labels where recognition otherwise fails. Graphs comparing utilization retain
+stable scales, distinguish series without color alone, and disclose units and
+time range in detail mode. Missing data must not render as zero.
+
+A status icon opens its corresponding panel on primary activation. A control
+inside a panel acts on that control only; it must not also navigate or dismiss
+its parent. Search input retains keyboard continuity across pointer controls.
+Hover/focus reveals information without side effects; expand/collapse retains
+context, and Escape closes the deepest active surface first. Changes to live
+values must not rebuild the surrounding layout or move the active target.
+
+Validate these rules using native screenshots, keyboard/pointer replay, dense
+inventories, long labels, and narrow layouts. Visual review checks hierarchy,
+contrast, clipping and meaningful state differentiation; behavioral assertions
+check actual actions. This section describes the target, not a claim that every
+existing bar and dashboard module has been migrated.

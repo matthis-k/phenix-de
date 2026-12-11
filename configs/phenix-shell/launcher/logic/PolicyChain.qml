@@ -92,8 +92,12 @@ Singleton {
                 timings[spec.name] = (timings[spec.name] || 0) + elapsed;
             }
 
-            if (raw === null || raw === undefined)
+            if (raw === null || raw === undefined) {
+                if (typeof tracePerPolicy === "function")
+                    tracePerPolicy({ name: spec.name, priority: spec.priority || 0,
+                        enabled: true, args: spec.args || null, returned: null, effect: "no-op" });
                 continue;
+            }
             var r = normalizePolicyResult(raw, spec);
 
             if (typeof tracePerPolicy === "function") {

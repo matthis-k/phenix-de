@@ -782,6 +782,7 @@ PanelWindow {
             items: items,
             controls: controls,
             inputFocused: input.activeFocus,
+            inputLocalFocus: input.focus,
             screen: { width: root.width, height: root.height }
         };
     }
@@ -844,6 +845,13 @@ PanelWindow {
         backends: root.fixtureEnvironment && !root.fixtureEnvironment.useSearchPolicies ? [] : root.backends
         fixtureEnvironment: root.fixtureEnvironment
         maxResults: root.visibleResultRows
+
+        onInputFocusRequested: {
+            Qt.callLater(function() {
+                if (root.visible && !root.closing)
+                    input.forceActiveFocus();
+            });
+        }
 
         onQueryReplacementRequested: function(text) {
             input.text = text;

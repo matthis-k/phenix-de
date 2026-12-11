@@ -376,6 +376,9 @@ class Replay:
                        (token + " " + action, action, "secondary")]
             for query, expected, kind in queries:
                 state, matched = self.policy_trial(query, expected, kind, app)
+                if kind == "exact":
+                    self.check("policy:exact-top:" + name,
+                               bool(state["rows"]) and state["rows"][0]["title"] == name)
                 counts[kind][0] += int(matched)
                 counts[kind][1] += 1
             first = self.policy_search(name)
@@ -388,6 +391,15 @@ class Replay:
         self.capture("policy-01-ambiguous", self.policy_search("window")["query"])
         self.capture("policy-02-app-family", self.policy_search("aurora")["query"])
         self.capture("policy-03-secondary", self.policy_search("aurora private")["query"])
+        ambiguous = self.policy_search("Aurora Browser New")
+        self.capture("policy-03c-ambiguous-children", ambiguous["query"])
+        self.check("policy:ambiguous-child-group", any(
+            row["title"] == "Aurora Browser" and row["placement"] == "nested-group"
+            and not row.get("actionPayload") for row in ambiguous["rows"]))
+        for row in ambiguous["rows"]:
+            path = row.get("path") or []
+            self.check("policy:nonduplicated-breadcrumb:" + row["key"],
+                       all(a != b for a, b in zip(path, path[1:])))
         child = self.policy_search("private window")
         self.check("policy:child-without-parent-query",
                    any(r["title"] == "Private Window" for r in child["rows"]))
@@ -425,12 +437,17 @@ class Replay:
         wait_for(lambda: self.control("volume", "volume")["value"] == 70, "keyboard volume increase")
         self.click(self.control("volume", "volume"), 0.45, 0.85)
         wait_for(lambda: self.control("volume", "volume")["value"] >= 105, "real pointer slider drag")
-        self.check("slider-keeps-focus-and-open", self.state()["visible"] and self.state()["visual"]["inputFocused"])
+        self.check("slider-keeps-open", self.state()["visible"])
+        before = self.control("volume", "volume")["value"]
+        self.key("-M", "alt", "-k", "h", "-m", "alt")
+        wait_for(lambda: self.control("volume", "volume")["value"] == before - 5,
+                 "keyboard adjustment after pointer drag")
+        self.check("slider-keyboard-continuity", self.state()["visible"])
         self.capture("04-volume-drag", "volume")
         self.query("wifi")
         self.click(self.control("wifi", "wifi"))
         wait_for(lambda: self.control("wifi", "wifi")["value"] is False, "switch pointer toggle")
-        self.check("switch-keeps-focus-and-open", self.state()["visible"] and self.state()["visual"]["inputFocused"])
+        self.check("switch-keeps-open", self.state()["visible"])
         self.capture("05a-switch-off", "wifi")
         self.key("-k", "Return")
         wait_for(lambda: self.control("wifi", "wifi")["value"] is True, "switch Enter toggle")

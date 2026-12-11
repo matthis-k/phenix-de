@@ -109,7 +109,7 @@ Singleton {
                     name: tr.name, priority: tr.priority || 0, enabled: true,
                     args: tr.args,
                     returned: tr.returned,
-                    effect: "combined",
+                    effect: tr.effect || "combined",
                     reasons: tr.returned && tr.returned.reasons ? tr.returned.reasons.slice() : []
                 });
             }, evidenceTimings);

@@ -750,6 +750,7 @@ Rectangle {
         if (index < 0)
             return false;
         root.controller.applyNavigationTarget({ key: key, parentIndex: index, depth: 0 });
+        root.controller.inputFocusRequested();
         return true;
     }
 
