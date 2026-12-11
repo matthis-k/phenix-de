@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Services.Mpris
 
 import qs.services
 import qs.components
@@ -55,6 +56,23 @@ DashboardPage {
             });
         });
         return result;
+    }
+
+    DashboardSection {
+        Layout.fillWidth: true
+        title: qsTr("Media players")
+        visible: Mpris.players.values.length > 0
+
+        Repeater {
+            model: Mpris.players.values
+
+            delegate: MediaPlayerCard {
+                required property var modelData
+                Layout.fillWidth: true
+                player: modelData
+                monitoring: root.visible
+            }
+        }
     }
 
     AudioDeviceSection {

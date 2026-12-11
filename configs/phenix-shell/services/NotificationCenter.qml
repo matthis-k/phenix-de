@@ -78,13 +78,9 @@ Singleton {
             return;
         }
 
-        if (notification.actions.length > 0) {
-            root.tracer.debug("invokeDefaultAction", function() { return { appName: notification.appName, actionCount: notification.actions.length } });
-            notification.actions[0].invoke();
-            return;
-        }
-
-        notification.dismiss();
+        const action = notification.actions.find(item => item.identifier === "default");
+        if (action)
+            action.invoke();
     }
 
     function urgencyColor(notification) {
