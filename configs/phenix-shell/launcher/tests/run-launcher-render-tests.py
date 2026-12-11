@@ -74,7 +74,7 @@ class Replay:
             file = self.file_root / relative
             file.parent.mkdir(parents=True, exist_ok=True)
             file.touch()
-        self.env.update(PHENIX_SHELL_FILE_ROOT=str(self.file_root), PHENIX_SHELL_FILE_TEST_DELAY_MS="1400")
+        self.env.update(PHENIX_SHELL_FILE_ROOT=str(self.file_root), PHENIX_SHELL_FILE_TEST_DELAY_MS="1900")
         self.config = work / "quickshell"
         shutil.copytree(SHELL, self.config)
         shutil.copyfile(HERE / "VisualReplayShell.qml.in", self.config / "shell.qml")
@@ -376,7 +376,12 @@ class Replay:
         self.interact("setQuery", query="~ docs subfolder .png")
         def partial():
             state = self.state()
-            return state if state["loading"] and any(r["title"] == "diagram.png" for r in state["rows"]) else None
+            if not state["loading"]:
+                return None
+            keys = {r["key"] for r in state["rows"] if r["title"] == "diagram.png"}
+            visible = any(item["key"] in keys and item["opacity"] >= 0.9 and item["height"] >= 35
+                          for item in state["visual"]["items"])
+            return state if visible else None
         first = wait_for(partial, "first file result while search is pending")
         self.check("files:live-first-result", first["loading"])
         progress = next(p for p in first["discoveryProgress"] if p["backendId"] == "files")
@@ -391,6 +396,8 @@ class Replay:
         self.interact("setQuery", query="~/Documents/")
         browse = self.capture("files-02-direct-browse", "~/Documents/")
         self.check("files:direct-only", {r["title"] for r in browse["rows"]} == {"Subfolder","Other","Document A.txt"})
+        self.check("files:directory-default-is-browse", all(
+            r["defaultAction"] == "browse" for r in browse["rows"] if r["title"] in ("Subfolder","Other")))
         self.interact("setQuery", query="~/Documents/document A")
         named = self.capture("files-03-name-with-space", "~/Documents/document A")
         self.check("files:literal-space-filename", {r["title"] for r in named["rows"]} == {"document A.pdf","Document A.txt"})
@@ -404,6 +411,12 @@ class Replay:
         self.interact("setQuery", query="@file")
         home = self.capture("files-05-prefix-root", "@file")
         self.check("files:empty-prefix-root", {r["title"] for r in home["rows"]} == {"Documents","Docs"})
+        self.interact("setQuery", query="~")
+        bare = self.capture("files-06-home-anchor", "~")
+        self.check("files:bare-home-browse", {r["title"] for r in bare["rows"]} == {"Documents","Docs"})
+        self.interact("setQuery", query="~ docs subfolder ")
+        sub = self.capture("files-07-continue-directory", "~ docs subfolder ")
+        self.check("files:trailing-boundary-browses-subfolder", {"diagram.png","deep","document A.pdf"}.issubset({r["title"] for r in sub["rows"]}))
 
     def run_policies(self):
         require(self.ipc("policyMode").get("ok"), "Policy mode unavailable")

@@ -63,6 +63,19 @@ class FileDiscoveryTests(unittest.TestCase):
         self.assertEqual(events[-1]["status"],"limited")
         self.assertGreater(events[-1]["progress"]["found"],1)
 
+    def test_policy_can_disable_or_expand_discovery(self):
+        rows, _ = self.discover(terms=[".png"],scope={"childSelection":"none"})
+        self.assertFalse(rows)
+        rows, _ = self.discover(pathSegments=["Documents"],terms=[".png"],scope={"childSelection":"all"})
+        self.assertEqual({r["title"] for r in rows.values()}, {"Subfolder","Document A.txt"})
+
+    def test_ambiguous_scopes_keep_both_supported_branches(self):
+        extra = self.root / "Docs/Subfolder/also.png"
+        extra.parent.mkdir(parents=True)
+        extra.touch()
+        rows, _ = self.discover(mixed=True,terms=["docs","subfolder",".png"],scope={"childSelection":"matching"})
+        self.assertEqual({r["title"] for r in rows.values()}, {"diagram.png","preview.PNG","also.png"})
+
     def test_missing_anchor(self):
         rows, events = self.discover(anchor=str(self.root / "missing"))
         self.assertFalse(rows)

@@ -230,8 +230,8 @@ Singleton {
         var scope = ScopeContinuation.forEvaluation(ev, ctx);
         var expandNames = (profile.expand || []).slice();
         // Generic semantic expansion is an ordinary registered policy.
-        if (scope.mode !== "match" && expandNames.indexOf("expand-scoped-continuation") < 0)
-            expandNames.unshift("expand-scoped-continuation");
+        if (scope.expansionPolicy && expandNames.indexOf(scope.expansionPolicy) < 0)
+            expandNames.unshift(scope.expansionPolicy);
         var retainNames = profile.retainParent || [];
 
         var intentProjection = IntentProjection.evaluate(ev, ctx);
@@ -356,7 +356,7 @@ Singleton {
         var expandReduced = runDecisionPolicies(ev, ctx, "expand", expandNames,
             { mode: "highest-priority", tieBreak: "first" });
         var expandResult = expandReduced && expandReduced.decision;
-        var isDirectExpand = expandReduced && expandReduced.selectedPolicy === "expand-scoped-continuation";
+        var isDirectExpand = expandReduced && !!scope.expansionPolicy && expandReduced.selectedPolicy === scope.expansionPolicy;
 
         if (expandResult && expandResult.expand && ev.children && ev.children.length > 0) {
             var expandKids = eligibleChildren(ev.children, {

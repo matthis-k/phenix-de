@@ -131,7 +131,7 @@ Singleton {
         }
 
         // Single-character query: require stronger evidence, filter weak matches
-        if (singleCharQuery && ownEvidence.length > 0) {
+        if (singleCharQuery && ownEvidence.length > 0 && !ctx.providerDiscovery) {
             ownEvidence = ownEvidence.filter(function(e) {
                 var k = String(e.kind || e.strategy || "");
                 // Allow only exact, acronym, prefix, compact, word-start matches

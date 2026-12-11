@@ -125,15 +125,22 @@ StreamingBackendBase {
         var path = meta.path || "";
         var directory = meta.isDirectory === true;
         if (directory) meta.replaceQuery = displayPath(path).replace(/\/$/, "") + "/";
-        var action = actionDto("open", qsTr("Open"), {path:path,actionId:"open"});
+        var action = directory
+            ? actionDto("browse", qsTr("Browse"), {path:path,actionId:"browse",replaceQuery:meta.replaceQuery})
+            : actionDto("open", qsTr("Open"), {path:path,actionId:"open"});
         action.default = true;
+        var actions = [action];
+        if (directory) actions.push(actionDto("open", qsTr("Open"), {path:path,actionId:"open"}));
+        else actions.push(actionDto("open-folder",qsTr("Open Folder"),{path:path,actionId:"open-folder"}));
+        actions.push(actionDto("copy-path",qsTr("Copy Path"),{path:path,actionId:"copy-path"}));
+        var parentPath = path.slice(0,path.lastIndexOf("/")) || "/";
         return nodeDto({
             id: item.id, kind: directory ? "directory-result" : "file-result",
             label: item.title, subtitle: displayPath(path), icon: directory ? "folder" : iconForPath(path),
             path: path, showWhenQueryEmpty: true,
             evaluationProfile: EvalProfiles.leafProfile({strategies:[],evidence:["provider-discovery"]}),
-            actionList:[action, actionDto("open-folder",qsTr("Open Folder"),{path:path,actionId:"open-folder"}),
-                actionDto("copy-path",qsTr("Copy Path"),{path:path,actionId:"copy-path"})],
+            behavior:{displayPolicy:{contextLabel:displayPath(parentPath)}},
+            actionList:actions,
             meta:meta
         });
     }
@@ -153,6 +160,10 @@ StreamingBackendBase {
 
     function activate(result, action) {
         tracer.info("activate", function() { return { path: result?.metadata?.path || action?.payload?.path, actionId: action?.id }; });
+        if (action && action.id === "browse" && controller && action.payload && action.payload.replaceQuery) {
+            controller.queryReplacementRequested(action.payload.replaceQuery);
+            return;
+        }
         if (TestMode.isActive) {
             print("FILES BACKEND: test mode, skipping file activation");
             return;

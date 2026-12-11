@@ -70,6 +70,20 @@ QtObject {
         check("progress-not-result-update", !Discovery.apply(removed.itemsById,removed.order,{op:"progress",done:false},keyFor).changed);
         check("unknown-denominator-stays-unknown", Discovery.progress(null,{found:1,total:null}).total === null);
         check("empty-terminal-completes", Discovery.normalize({op:"complete",done:true,status:"complete"}).done);
+        var customContext = {queryIntentPolicies:["custom"], policyResolver:{resolve:function(kind,spec) {
+            if (kind === "queryIntent" && spec.name === "custom")
+                return {apply:function(q) { return {decision:{continuation:"requested",reason:"custom syntax"}}; }};
+            if (kind === "continuation" && spec.name === "custom-scope")
+                return {apply:function() { return {decision:{mode:"match",childSelection:"none",expansionPolicy:""}}; }};
+            return null;
+        }}};
+        var customQuery = Logic.ScopeContinuation.interpret(Logic.Tokenize.tokenize("aurora"),customContext);
+        check("custom-syntax-policy", customQuery.intent.policy === "custom" && Logic.ScopeContinuation.requested(customQuery));
+        check("disabled-syntax-policy-does-not-fallback", !Logic.ScopeContinuation.requested(
+            Logic.ScopeContinuation.interpret(textQuery,customContext,[])));
+        var customNode = {id:"owner",evaluationProfile:{profile:{continuation:["custom-scope"]}}};
+        check("custom-scope-policy-overrides-continuation", Logic.ScopeContinuation.resolve(customNode,
+            customQuery,{passed:[],consumed:[{}]},customContext,false).childSelection === "none");
         return { passed: results.every(function(r) { return r.passed; }), results: results };
     }
 }

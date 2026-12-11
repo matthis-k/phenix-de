@@ -17,6 +17,7 @@ Item {
     }
 
     property var policyResolver: defaultPolicyResolver
+    property var queryIntentPolicies: ["boundary-continuation"]
     property alias query: searchSession.query
     property var backends: []
     property var fixtureEnvironment: null
@@ -238,6 +239,7 @@ Item {
     function searchOptions() {
         return {
             policyResolver: root.policyResolver,
+            queryIntentPolicies: root.queryIntentPolicies,
             routingTree: root.routingTree,
             visibilityThreshold: visibilityThreshold,
             includePath: includePath,

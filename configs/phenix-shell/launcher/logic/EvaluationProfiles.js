@@ -10,7 +10,7 @@ function withDefault(value, fallback) {
 function makeProfile(defaults, opts) {
     opts = opts || {};
     var profileKeys = [
-        "fields", "evidence", "boost", "childVisible", "tokenFlow",
+        "fields", "evidence", "boost", "childVisible", "tokenFlow", "continuation", "nesting",
         "takeoverRequest", "takeoverAccept", "expand", "retainParent",
         "defaultAction", "riskGate"
     ];
@@ -18,7 +18,8 @@ function makeProfile(defaults, opts) {
     var pd = defaults.profile || {};
     for (var ki = 0; ki < profileKeys.length; ki += 1) {
         var key = profileKeys[ki];
-        profile[key] = withDefault(opts[key], pd[key] !== undefined ? pd[key] : []);
+        profile[key] = withDefault(opts[key], pd[key] !== undefined ? pd[key]
+            : key === "continuation" ? ["owned-scope-continuation"] : []);
     }
     return {
         mode: withDefault(opts.mode, defaults.mode || "generic+custom"),

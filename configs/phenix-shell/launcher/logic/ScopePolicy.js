@@ -33,6 +33,7 @@ function resolve(scopeId, flow, intent, anchored) {
         : (anchored || intent && intent.continuation === "requested") ? "explore" : "match";
     return { scopeId: scopeId || "", owned: owned, mode: mode,
         residualTokens: residual.slice(), childSelection: mode === "explore" ? "all" : mode === "refine" ? "matching" : "none",
+        expansionPolicy: mode === "match" ? "" : "expand-scoped-continuation",
         reason: !owned ? "scope has no identity claim" : mode === "refine" ? "owned scope with residual terms"
             : mode === "explore" ? "continue inside owned scope" : "owned scope is the requested subject" };
 }

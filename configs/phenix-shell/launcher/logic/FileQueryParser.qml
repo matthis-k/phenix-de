@@ -1,5 +1,4 @@
 import QtQml
-import "ScopePolicy.js" as ScopePolicy
 
 QtObject {
     // Domain grammar: preserve literal path segments (including spaces).
@@ -24,7 +23,9 @@ QtObject {
             grammar = "path";
             anchor = text[0] === "~" ? home : "/";
             var pieces = text.slice(text[0] === "~" ? 2 : 1).split("/");
-            var endsInBoundary = ScopePolicy.boundaryIntent(Tokenize.tokenize(text), {grammar:"path",anchored:true}).continuation === "requested";
+            // Grammar-level segment boundary; semantic intent is resolved
+            // by the registered policy below.
+            var endsInBoundary = text.slice(-1) === "/";
             if (!endsInBoundary && pieces.length) {
                 var last = pieces.pop();
                 if (last) terms = [last];

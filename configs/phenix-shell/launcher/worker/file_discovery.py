@@ -251,15 +251,17 @@ class Discovery:
         self.flush(force=True)
         status, message = "complete", ""
         try:
-            scopes = self.resolve()
+            selection = self.plan.get("scope", {}).get("childSelection")
+            scopes = [] if selection == "none" else self.resolve()
             self.scope_count = len(scopes)
             self.phase = "discover"
             for scope in scopes:
                 if not self.budget():
                     break
-                rows = self.walk(scope.path) if scope.remaining else ((r, 0) for r in self.scan(scope.path))
+                terms = () if selection == "all" else scope.remaining
+                rows = self.walk(scope.path) if terms else ((r, 0) for r in self.scan(scope.path))
                 for row, depth in rows:
-                    score = self.match_file(row[0], row[2], scope.remaining)
+                    score = self.match_file(row[0], row[2], terms)
                     if score:
                         self.publish(row, depth, scope, score)
             if self.limited:

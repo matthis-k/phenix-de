@@ -42,13 +42,9 @@ Singleton {
         policy = policy || {};
         var mode = policy.breadcrumbMode || "default";
         if (!projected && (mode === "hidden" || placement === "group-child")) return "";
-        // A discovered file's location is meaningful context, not a generic
-        // Files backend badge. Show the real parent location above the name.
-        if (ev && ev.node && ev.node.meta && ev.node.meta.discovery && ev.node.subtitle) {
-            var path = String(ev.node.subtitle);
-            var slash = path.lastIndexOf("/");
-            return slash >= 0 ? path.slice(0, slash) || "/" : path;
-        }
+        // Providers can supply a meaningful context label without teaching
+        // the generic renderer their domain or syntax.
+        if (policy.contextLabel !== undefined) return String(policy.contextLabel || "");
         var node = ev && ev.node;
         if (!projected && node) node = node.parent;
         var chain = [];

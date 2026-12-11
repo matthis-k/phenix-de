@@ -193,3 +193,12 @@ completion, failure and limited-result states. Include seeded directory
 layouts and native screenshot scenarios.
 
 This section is a design contract, not implemented streaming behavior.
+
+### Implemented continuation and discovery
+
+- `ScopePolicy.js` preserves lexical spans and defines the match/explore/refine contract. `ScopeContinuation.qml` resolves registered `queryIntent` and per-profile `continuation` policies; the selected scope policy supplies its optional expansion policy. Explicitly disabled or unresolved policy plans do not silently restore defaults.
+- FileQueryParser chooses the file grammar, supplies the anchored scope and literal segments; the isolated Python discovery worker resolves ordered directory claims, preserves competing scopes, applies suffix/name filters and emits incremental generic discovery events. It honors the selected child-selection mode. Its lexical policies are filesystem-specific, not yet identical to the launcher text-scoring implementation.
+- Provider evidence is bound to the exact request and is evaluated only within that provider's declared discovery context. Discovery progress uses stable-ID batches; exact counts are available in the feedback tooltip.
+- Directory Enter continues the search (Browse); Open and Copy Path remain explicit actions. The provider supplies its own generic contextLabel instead of the renderer inspecting filename syntax.
+- Current explicit safety/latency budgets: 100,000 inspected entries, 8 seconds of cooperative traversal, 128 retained results, 16 competing scopes; recursive fallback for an unresolved directory word is limited to three levels. Hidden entries, symlinks and implicit mount traversal are excluded; no file-content scanning or gitignore integration yet. A limited or inaccessible scan is labelled incomplete rather than exhaustive.
+- Native replay runs real isolated directory fixtures at both resolutions, including visible live results, cancellation, literal spaces, root-prefix and continuation browsing. Unit tests cover scope ambiguity, incomplete budgets and provider policy overrides. This is not a benchmark of large real home directories or network mounts.
