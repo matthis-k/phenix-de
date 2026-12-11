@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Replay real Wayland input against the production QML launcher with fixture services."""
 import argparse
+import html
 import json
 import os
 from pathlib import Path
@@ -64,7 +65,10 @@ class Replay:
         self.report = {"resolution": [args.width, args.height], "captures": [], "checks": []}
 
     def command(self, *args, timeout=15):
-        return sp.check_output(args, env=self.env, text=True, timeout=timeout, stderr=sp.PIPE).strip()
+        result = sp.run(args, env=self.env, text=True, timeout=timeout, capture_output=True)
+        if result.returncode:
+            raise sp.CalledProcessError(result.returncode, args, output=result.stdout, stderr=result.stderr)
+        return result.stdout.strip()
 
     def start_process(self, name, *args):
         log = (self.output / (name + ".log")).open("w")
@@ -78,9 +82,20 @@ class Replay:
     def start(self):
         require(os.geteuid() != 0, "Sway must run as an unprivileged user")
         # A private bus and runtime directory prevent touching the user's desktop.
-        bus = self.command("dbus-daemon", "--session", "--fork", "--print-address=1", "--print-pid=1").splitlines()
-        self.env["DBUS_SESSION_BUS_ADDRESS"] = bus[0]
-        self.bus_pid = int(bus[1])
+        bus_socket = Path(self.env["XDG_RUNTIME_DIR"]) / "bus"
+        self.env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={bus_socket}"
+        bus_config = self.work / "bus.conf"
+        bus_config.write_text(
+            '<busconfig><type>session</type><listen>' + self.env["DBUS_SESSION_BUS_ADDRESS"]
+            + '</listen><auth>EXTERNAL</auth><policy context="default">'
+            + '<allow send_destination="*"/><allow receive_sender="*"/><allow own="*"/>'
+            + '</policy></busconfig>'
+        )
+        bus = self.start_process("dbus", "dbus-daemon", "--nofork", "--config-file=" + str(bus_config))
+        def bus_ready():
+            require(bus.poll() is None, "Private D-Bus exited; inspect dbus.log")
+            return bus_socket.exists()
+        wait_for(bus_ready, "private session bus")
         cfg = self.work / "sway.conf"
         cfg.write_text(f"output * resolution {self.args.width}x{self.args.height} scale 1\n"
                        "default_border none\nfocus_follows_mouse no\n")
@@ -211,11 +226,11 @@ class Replay:
 
     def capture(self, name, query):
         state = self.settle(query)
-        self.geometry(state, name)
         image = self.output / (name + ".png")
         self.screenshot(image)
         (self.output / (name + ".json")).write_text(json.dumps(state, indent=2))
         self.report["captures"].append({"name": name, "png": image.name, "state": name + ".json"})
+        self.geometry(state, name)
         time.sleep(0.35)
         repeat = self.output / (name + "-repeat.png")
         self.screenshot(repeat)
@@ -243,11 +258,15 @@ class Replay:
         self.click(self.control("wifi", "wifi"))
         wait_for(lambda: self.control("wifi", "wifi")["value"] is False, "switch pointer toggle")
         self.check("switch-keeps-focus-and-open", self.state()["visible"] and self.state()["visual"]["inputFocused"])
+        self.capture("05a-switch-off", "wifi")
         self.key("-k", "Return")
         wait_for(lambda: self.control("wifi", "wifi")["value"] is True, "switch Enter toggle")
         self.capture("05-switch", "wifi")
         self.query("power")
         self.capture("06-nested-power", "power")
+        self.click(self.control("profile", "power"), 0.9)
+        wait_for(lambda: self.control("profile", "power")["value"] == 2, "nested power profile click")
+        self.capture("06a-nested-power-changed", "power")
         # Actual backspace/typing causes insert/remove/reorder animations, not a model-only test.
         self.query("controls")
         self.key("-k", "BackSpace", "-s", "20", "s", "-k", "BackSpace", "-s", "20", "s")
@@ -271,6 +290,39 @@ class Replay:
             except ProcessLookupError:
                 pass
         (self.output / "report.json").write_text(json.dumps(self.report, indent=2))
+        self.write_gallery()
+
+    def write_gallery(self):
+        # Keep the original PNGs; the contact sheet is only an index for review.
+        captures = [(c["name"], self.output / c["png"]) for c in self.report["captures"]]
+        failure = self.output / "failure.png"
+        if failure.exists():
+            captures.append(("failure", failure))
+        captures = [(name, path) for name, path in captures if path.is_file()]
+        if captures:
+            width, height = 640, round(640 * self.args.height / self.args.width)
+            sheet = Image.new("RGB", (width * 2, (height + 28) * ((len(captures) + 1) // 2)), "#25252b")
+            draw = ImageDraw.Draw(sheet)
+            for index, (name, path) in enumerate(captures):
+                x, y = index % 2 * width, index // 2 * (height + 28)
+                draw.text((x + 8, y + 7), name, fill="white")
+                with Image.open(path) as image:
+                    sheet.paste(image.convert("RGB").resize((width, height), Image.Resampling.LANCZOS), (x, y + 28))
+            sheet.save(self.output / "contact-sheet.png")
+        sections = []
+        for name, path in captures:
+            sections.append(f'<section><h2>{html.escape(name)}</h2><a href="{path.name}">'
+                            f'<img src="{path.name}" loading="lazy"></a></section>')
+        status = "PASS" if self.report.get("passed") else "FAIL"
+        (self.output / "index.html").write_text(
+            '<!doctype html><meta charset="utf-8"><title>Launcher rendering review</title>'
+            '<style>body{font:16px system-ui;margin:24px;background:#1e1e2e;color:#cdd6f4}'
+            'a{color:#89b4fa}img{max-width:100%;height:auto}section{margin-bottom:24px}</style>'
+            f'<h1>Native launcher replay — {status}</h1>'
+            f'<p>{self.args.width} × {self.args.height} · {len(captures)} captures</p>'
+            '<p><a href="report.json">Machine-readable report</a></p>'
+            + "".join(sections)
+        )
 
 
 def main():
@@ -282,7 +334,7 @@ def main():
     parser.add_argument("--tolerance", type=float, default=0.001)
     args = parser.parse_args()
     require(0 <= args.tolerance <= 1, "Invalid tolerance")
-    with tempfile.TemporaryDirectory(prefix="phenix-visual-") as work:
+    with tempfile.TemporaryDirectory(prefix="phenix-visual-", dir="/tmp") as work:
         replay = Replay(args, Path(work))
         try:
             replay.run()
@@ -290,6 +342,10 @@ def main():
         except Exception as error:
             replay.report["passed"] = False
             replay.report["error"] = str(error)
+            if isinstance(error, sp.CalledProcessError):
+                replay.report["stderr"] = error.stderr
+                replay.report["stdout"] = error.stdout
+                print(error.stderr or "", flush=True)
             try:
                 replay.screenshot(replay.output / "failure.png")
                 (replay.output / "failure.json").write_text(json.dumps(replay.state(), indent=2))

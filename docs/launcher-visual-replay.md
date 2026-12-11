@@ -33,3 +33,5 @@ It does not prove live PipeWire, brightnessctl, Hyprland focus-grab behaviour,
 GPU-driver rendering, or real-device input. Run the existing IPC/determinism
 suites separately and follow up on Hyprland with a nested or test session.
 The visual replay workflow uploads evidence on both success and failure.
+
+CI produces `contact-sheet.png` and `index.html` from the original screenshots, in addition to the full-resolution PNGs, JSON and diffs. The contact sheet is an overview, not a substitute for inspecting original pixels. Failure artifacts include the last obtainable screenshot and startup logs. No installation on the user's desktop is necessary.
