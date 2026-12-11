@@ -35,3 +35,5 @@ suites separately and follow up on Hyprland with a nested or test session.
 The visual replay workflow uploads evidence on both success and failure.
 
 CI produces `contact-sheet.png` and `index.html` from the original screenshots, in addition to the full-resolution PNGs, JSON and diffs. The contact sheet is an overview, not a substitute for inspecting original pixels. Failure artifacts include the last obtainable screenshot and startup logs. No installation on the user's desktop is necessary.
+
+The GPU-less CI runner uses Qt Quick's software scene-graph renderer on the headless Wayland compositor. This captures the native layout and controls, but GPU-only effects are not guaranteed to match a hardware-rendered desktop. Blank screenshots are explicitly rejected.

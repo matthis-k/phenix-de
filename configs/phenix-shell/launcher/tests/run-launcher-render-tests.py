@@ -55,7 +55,7 @@ class Replay:
             self.env[key] = str(directory)
         self.env.update(WLR_BACKENDS="headless", WLR_LIBINPUT_NO_DEVICES="1",
                         WLR_HEADLESS_OUTPUTS="1", WLR_RENDERER="pixman",
-                        QT_QPA_PLATFORM="wayland", QSG_RHI_BACKEND="opengl",
+                        QT_QPA_PLATFORM="wayland", QT_QUICK_BACKEND="software",
                         LIBGL_ALWAYS_SOFTWARE="1", QT_SCALE_FACTOR="1",
                         QT_FONT_DPI="96", QS_ICON_THEME="Adwaita",
                         PHENIX_SHELL_TEST_MODE="1", PHENIX_DEV="0", LC_ALL="C.UTF-8")
@@ -236,6 +236,13 @@ class Replay:
         (self.output / (name + ".json")).write_text(json.dumps(state, indent=2))
         self.report["captures"].append({"name": name, "png": image.name, "state": name + ".json"})
         self.geometry(state, name)
+        # A blank Wayland output can otherwise pass all model/geometry checks.
+        with Image.open(image) as rendered:
+            c = state["visual"]["card"]
+            crop = rendered.convert("RGB").crop((round(c["x"]), round(c["y"]),
+                round(c["x"] + c["width"]), round(c["y"] + c["height"])))
+            extrema = crop.getextrema()
+            self.check(name + ":nonblank-render", any(hi - lo >= 16 for lo, hi in extrema))
         time.sleep(0.35)
         repeat = self.output / (name + "-repeat.png")
         self.screenshot(repeat)
