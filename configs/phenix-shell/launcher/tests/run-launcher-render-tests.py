@@ -45,7 +45,7 @@ class Replay:
         self.processes = []
         self.env = os.environ.copy()
         for key in ("WAYLAND_DISPLAY", "DISPLAY", "SWAYSOCK", "HYPRLAND_INSTANCE_SIGNATURE",
-                    "DBUS_SESSION_BUS_ADDRESS", "QT_PLUGIN_PATH", "QML2_IMPORT_PATH"):
+                    "DBUS_SESSION_BUS_ADDRESS"):
             self.env.pop(key, None)
         for key, name in (("XDG_RUNTIME_DIR", "runtime"), ("XDG_CONFIG_HOME", "config"),
                           ("XDG_CACHE_HOME", "cache"), ("XDG_STATE_HOME", "state"),
@@ -111,9 +111,14 @@ class Replay:
         display, sock = wait_for(sockets, "headless compositor")
         self.env["WAYLAND_DISPLAY"] = display.name
         self.env["SWAYSOCK"] = str(sock)
-        output = json.loads(self.command("swaymsg", "-t", "get_outputs"))
-        require(len(output) == 1 and output[0]["rect"]["width"] == self.args.width
-                and output[0]["rect"]["height"] == self.args.height, f"Unexpected output: {output}")
+        def ready_output():
+            require(sway.poll() is None, "Sway exited; inspect sway.log")
+            output = json.loads(self.command("swaymsg", "-s", str(sock), "-r", "-t", "get_outputs", timeout=4))
+            if len(output) != 1:
+                return None
+            rect = output[0]["rect"]
+            return output if rect["width"] == self.args.width and rect["height"] == self.args.height else None
+        output = wait_for(ready_output, "configured headless output", timeout=30)
         self.output_name = output[0]["name"]
         protocol = Path(self.command("pkg-config", "--variable=pkgdatadir", "wlr-protocols"))
         xml = protocol / "unstable" / "wlr-virtual-pointer-unstable-v1.xml"
