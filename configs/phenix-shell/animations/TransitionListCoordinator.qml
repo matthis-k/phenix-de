@@ -8,7 +8,11 @@ import "../components/SnapshotDiff.js" as SnapshotDiff
 QtObject {
     id: root
 
-    property ListModel model: ListModel { id: visualModel }
+    property ListModel model: ListModel {
+        id: visualModel
+        // Row payloads are opaque DTOs, not homogeneous child ListModels.
+        dynamicRoles: true
+    }
 
     property int animationMode: TransitionPolicy.Mode.Full
     property int recentlyRemovedTtl: 400

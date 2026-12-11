@@ -364,11 +364,8 @@ class Replay:
             again = self.policy_search(name)
             self.check("policy:type-cycle:" + name, self.signature(first) == self.signature(again))
         self.report["policy_recall"] = {k: {"matched": v[0], "total": v[1]} for k, v in counts.items()}
-        # No exact ranking snapshots. Enforce strong match retrieval and report
-        # weaker typo tolerance separately until the existing policy is reviewed.
-        for kind in ("exact", "prefix", "case", "secondary"):
-            hits, total = counts[kind]
-            self.check("policy:recall:" + kind, hits >= (total if kind == "exact" else round(total * 0.75)))
+        # Save useful evidence before gating aggregate quality, even when a
+        # ranking policy regresses.
         self.capture("policy-01-ambiguous", self.policy_search("window")["query"])
         self.capture("policy-02-app-family", self.policy_search("aurora")["query"])
         self.capture("policy-03-secondary", self.policy_search("aurora private")["query"])
@@ -376,6 +373,16 @@ class Replay:
         final = self.policy_search("zzzz-nonexistent-9834")
         self.check("policy:unrelated-no-results", final["resultsCount"] == 0)
         self.capture("policy-05-no-match", final["query"])
+        # No exact ranking snapshots. Enforce strong match retrieval and report
+        # weaker typo tolerance separately until the existing policy is reviewed.
+        failures = []
+        for kind in ("exact", "prefix", "case", "secondary"):
+            hits, total = counts[kind]
+            passed = hits >= (total if kind == "exact" else round(total * 0.75))
+            self.report["checks"].append({"name": "policy:recall:" + kind, "passed": passed})
+            if not passed:
+                failures.append(f"{kind} {hits}/{total}")
+        require(not failures, "Policy recall below floor: " + ", ".join(failures))
 
     def run(self):
         self.start()

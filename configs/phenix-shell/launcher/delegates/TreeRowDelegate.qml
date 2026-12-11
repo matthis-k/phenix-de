@@ -294,7 +294,7 @@ Rectangle {
 
                 PowerProfileSlider {
                     id: profileControl
-                    visible: root.control && root.control.target === "power-profile"
+                    visible: !!root.control && root.control.target === "power-profile"
                     value: root.sliderValue
                     onValueModified: root.applySliderValue(value)
                     Layout.fillWidth: true

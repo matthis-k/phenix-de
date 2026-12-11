@@ -46,13 +46,23 @@ Singleton {
             for (var fi = 0; fi < fields.length; fi += 1) {
                 var fieldValues = nodeFieldValues(node, fields[fi]);
                 for (var vi = 0; vi < fieldValues.length; vi += 1) {
-                    if (Tokenize.normalizeText(fieldValues[vi]).indexOf(token.normalized) === 0 ||
-                        Tokenize.normalizeText(fieldValues[vi]) === token.normalized) {
+                    var normalized = Tokenize.normalizeText(fieldValues[vi]);
+                    var words = Tokenize.splitWordsWithRanges(fieldValues[vi]);
+                    // Claim every matching owner word, not just the first word of
+                    // the label. Otherwise "Aurora Browser" turns "Browser" into
+                    // an invalid residual child-action query.
+                    var exact = normalized === token.normalized || words.some(function(word) {
+                        return word.norm === token.normalized;
+                    });
+                    var prefix = normalized.indexOf(token.normalized) === 0 || words.some(function(word) {
+                        return word.norm.indexOf(token.normalized) === 0;
+                    });
+                    if (token.normalized && (exact || prefix)) {
                         consumed.push({
                             tokenId: "tok_" + ti,
                             tokenText: token.raw,
                             field: fields[fi],
-                            strength: token.normalized === Tokenize.normalizeText(fieldValues[vi]) ? 1.0 : 0.8,
+                            strength: exact ? 1.0 : 0.8,
                             mode: "hard",
                             reason: "token matches " + fields[fi]
                         });

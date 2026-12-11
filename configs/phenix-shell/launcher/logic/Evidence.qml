@@ -19,10 +19,17 @@ Singleton {
         var out = [];
         var ids = strategyIds || ["exact", "prefix", "compact", "substring", "acronym", "fuzzy"];
         var fieldPrimary = field.primary;
+        var phrase = query.tokens.map(function(token) { return token.normalized; }).join(" ");
+        var exactPhrase = query.tokens.length > 1 && field.normText.trim().replace(/\s+/g, " ") === phrase;
         for (var ti = 0; ti < query.tokens.length; ti += 1) {
             var token = query.tokens[ti];
             var tokenNorm = token.normalized;
             if (ids.indexOf("exact") >= 0) {
+                if (exactPhrase) {
+                    var exactWord = field.words[ti];
+                    var ranges = exactWord ? [{ start: exactWord.start, end: exactWord.end, kind: "exact" }] : [];
+                    out.push(evidence("exact", field, "exact-phrase", 1.0, field.weight, ranges, "entire field equals query", { tokenIndex: ti, exactness: "exact" }));
+                }
                 if (field.normText === tokenNorm)
                     out.push(evidence("exact", field, "exact-field", 0.96, field.weight, [{ start: 0, end: field.text.length, kind: "exact" }], "field equals token", { tokenIndex: ti, exactness: "exact" }));
                 var words = field.words;
@@ -57,7 +64,8 @@ Singleton {
                 var compactToken = Tokenize.compactWithMap(token.raw).compact || tokenNorm;
                 var cidx = field.compact.compact.indexOf(compactToken);
                 if (cidx >= 0) {
-                    if (cidx > 0) continue;
+                    if (cidx > 0) cidx = -1;
+                    if (cidx >= 0) {
                     var cstart = field.compact.map[cidx];
                     var cend = field.compact.map[cidx + compactToken.length - 1] + 1;
                     var full = field.compact.compact === compactToken;
@@ -65,6 +73,7 @@ Singleton {
                     var compactScore = full ? 0.93 : 0.75 + compactCoverage * 0.18;
                     var compactWeight = field.weight * (full ? 0.95 : 1.0);
                     out.push(evidence("compact", field, full ? "compact-exact" : "compact-prefix", compactScore, compactWeight, [{ start: cstart, end: cend, kind: "compact" }], "token matches compacted field", { tokenIndex: ti, exactness: full ? "exact" : "prefix" }));
+                    }
                 }
             }
             if (ids.indexOf("acronym") >= 0 && tokenLen >= 2) {

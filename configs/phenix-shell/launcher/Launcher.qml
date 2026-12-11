@@ -9,6 +9,7 @@ import qs.services
 import "backends" as Backends
 import "delegates" as Delegates
 import "visual" as Visual
+import "logic/" as Logic
 import "logic/DebugLogger.js" as DebugLogger
 
 PanelWindow {
@@ -1024,7 +1025,7 @@ PanelWindow {
                         qtKey: event.key,
                         targetId: targetId,
                         targetKind: targetKind,
-                        availableKeys: target ? Object.keys(RecipeResolver.effectiveInteractions(target)) : []
+                        availableKeys: target ? Object.keys(Logic.RecipeResolver.effectiveInteractions(target)) : []
                     });
 
                     var result = root.altInteractCore(keyName, event.key);
