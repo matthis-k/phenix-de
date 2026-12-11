@@ -67,13 +67,12 @@ Singleton {
                 return true;
             },
 
-            finishAsyncSearch: function(query, update) {
+            applyAsyncUpdate: function(query, update) {
                 if (!hasStreamUpdates)
                     return false;
-                source.pendingCompositeQuery = "";
                 source.compositeQuery = query;
-                source.applyStreamUpdate(update || []);
-                return true;
+                if (update.done !== false) source.pendingCompositeQuery = "";
+                return source.applyStreamUpdate(update);
             },
 
             cancelAsyncSearch: function(query, generation) {

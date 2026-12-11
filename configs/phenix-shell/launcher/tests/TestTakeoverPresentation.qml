@@ -1,6 +1,7 @@
 import QtQml
 import "../logic/" as Logic
 import "../logic/ScopePolicy.js" as ScopePolicy
+import "../logic/DiscoveryLifecycle.js" as Discovery
 
 QtObject {
     function runAll() {
@@ -59,6 +60,16 @@ QtObject {
             ScopePolicy.boundaryIntent(Logic.Tokenize.tokenize("aurora browser")), false).mode === "match");
         check("path-boundary", ScopePolicy.boundaryIntent(Logic.Tokenize.tokenize("~/Documents/"), {grammar:"path"}).continuation === "requested");
         check("explicit-anchor-explores", ScopePolicy.resolve("home", {passed:[]}, null, true).mode === "explore");
+        var keyFor = function(item) { return item.id; };
+        var first = Discovery.apply({}, [], {op:"upsert",items:[{id:"one"}],done:false}, keyFor);
+        check("incremental-discovery-retains-pending", !Discovery.normalize({op:"upsert",done:false}).done && first.order.length === 1);
+        var second = Discovery.apply(first.itemsById, first.order, {op:"batch",items:[{id:"one",value:2},{id:"two"}],done:false}, keyFor);
+        check("incremental-upsert-stable-identity", second.order.join(",") === "one,two" && second.itemsById.one.value === 2);
+        var removed = Discovery.apply(second.itemsById, second.order, {op:"batch",removedIds:["one"],done:false}, keyFor);
+        check("incremental-remove", removed.order.join(",") === "two");
+        check("progress-not-result-update", !Discovery.apply(removed.itemsById,removed.order,{op:"progress",done:false},keyFor).changed);
+        check("unknown-denominator-stays-unknown", Discovery.progress(null,{found:1,total:null}).total === null);
+        check("empty-terminal-completes", Discovery.normalize({op:"complete",done:true,status:"complete"}).done);
         return { passed: results.every(function(r) { return r.passed; }), results: results };
     }
 }

@@ -25,6 +25,7 @@ Item {
     property alias selectedIndex: navigation.selectedIndex
     property alias selectedActionIndex: navigation.selectedActionIndex
     property alias loading: searchSession.loading
+    readonly property var discoveryProgress: searchSession.discoveryProgress
     property alias generation: searchSession.generation
     property alias _asyncGen: searchSession.asyncGeneration
     property alias queryRevision: searchSession.queryRevision

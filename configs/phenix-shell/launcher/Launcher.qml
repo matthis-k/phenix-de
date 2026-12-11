@@ -415,6 +415,7 @@ PanelWindow {
             generation: controller.generation,
             queryRevision: controller.queryRevision,
             loading: controller.loading,
+            discoveryProgress: controller.discoveryProgress,
             modelBusy: controller.loading || (
                 (controller.query || "") !== "" &&
                 (controller.resultsQuery || "") !== (controller.query || "")
@@ -1074,6 +1075,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 query: controller.query || ""
                 loading: controller.loading || (controller.query !== "" && controller.resultsQuery !== controller.query)
+                discoveryProgress: controller.discoveryProgress
                 settled: controller.resultsQuery === controller.query
                 resultCount: controller.results ? controller.results.length : 0
             }
