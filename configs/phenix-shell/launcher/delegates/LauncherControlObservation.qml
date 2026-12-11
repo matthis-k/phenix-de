@@ -1,3 +1,4 @@
+import QtQuick
 import QtQml
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
