@@ -28,7 +28,7 @@ Rectangle {
     readonly property bool hasSlider: !!result.control && result.control.kind === "slider"
     readonly property var sliderNode: sliderNodeFor(result.control)
     readonly property real sliderValue: sliderValueFor(result.control, sliderNode)
-    property bool liveSwitchState: switchStateFor(result.control, sliderNode)
+    readonly property bool liveSwitchState: switchStateFor(result.control, sliderNode)
     property string liveIcon: root.result.icon || "application-x-executable"
     property var liveIconColor: root.result.iconColor || undefined
     readonly property bool isPowerProfileControl: !!root.result.control && root.result.control.target === "power-profile"
@@ -36,10 +36,8 @@ Rectangle {
     readonly property var effectiveIconColor: root.isPowerProfileControl ? PowerService.profileColor(PowerService.profile) : root.liveIconColor
 
     function syncLiveValues() {
-        root.liveSwitchState = switchStateFor(root.result?.control, sliderNode);
         root.liveIcon = root.result?.icon || "application-x-executable";
         root.liveIconColor = root.result?.iconColor || undefined;
-        Launcher.BindingRegistry.applyBindings(root, root.result?.nodeId || "");
     }
 
     readonly property var defaultAction: {
@@ -63,6 +61,7 @@ Rectangle {
     Component.onCompleted: syncControllerTreeView()
 
     onControllerChanged: syncControllerTreeView()
+    onResultIndexChanged: syncControllerTreeView()
     onResultChanged: refreshForResult()
     onSelectedChanged: syncControllerTreeView()
     onTreeRevealProgressChanged: Qt.callLater(function() { if (root && childTreeView) childTreeView.forceLayout(); })

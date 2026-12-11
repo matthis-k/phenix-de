@@ -24,14 +24,7 @@ QtObject {
         tracer.info("refreshSwitchResult", function() { return { resultId: result ? result.id || result.nodeId || "" : "", actionId: action ? action.id || "" : "", payloadState: state, previousState: previous, nextState: result ? result.switchState : undefined }; });
         if (root.controller) {
             var key = result && root.controller.rowKey(result);
-            var row = key ? root.controller.findTreeRowData(key) : null;
-            if (row)
-                row.switchState = result.switchState;
-            var parent = key ? root.controller.findParentResultByKey(key) : null;
-            var index = parent ? root.controller.results.indexOf(parent) : -1;
-            if (index >= 0)
-                root.controller.treeSwitchRefreshRequested(index);
-            root.controller.resultsRefreshRequested();
+            root.controller.navigation.patchRow(key, { switchState: result.switchState });
         }
         Qt.callLater(function() {
             if (root.controller && typeof root.controller.searchRequested === "function")

@@ -254,8 +254,12 @@ Singleton {
         if (hasReplaceQuery)
             row.recipes = { activate: [["edit-query", { mode: "replace", from: "metadata.replaceQuery" }]] };
         else if (row.switchActions) {
-            row.recipes = { activate: [["toggle-control"]] };
-            row.enter = { type: "activate", action: row.switchActions.toggle || null };
+            // An explicitly searched action (e.g. "Wi-Fi off") is not a toggle.
+            var explicitSwitchAction = row.projection && row.projection.explicitAction && action;
+            row.recipes = { activate: explicitSwitchAction
+                ? [["run-action", { action: action.id }]]
+                : [["toggle-control"]] };
+            row.enter = { type: "activate", action: explicitSwitchAction ? copyAction(action, true) : row.switchActions.toggle || null };
         } else if (action) {
             var activationActionId = intentRow && intentRow.activationExplicit && intentRow.actionOwnerId
                 ? intentRow.actionOwnerId

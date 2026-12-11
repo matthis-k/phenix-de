@@ -102,9 +102,12 @@ Singleton {
     }
 
     function applyProbe(text) {
+        if (probeRevision !== requestRevision || activePercent >= 0 || pendingPercent >= 0)
+            return;
         const parts = (text || "").trim().split(/\s+/);
         if (parts.length < 2) {
             available = false;
+            requestedPercent = -1;
             root.tracer.warn("applyProbe.invalidOutput", function() { return { text: text } });
             return;
         }
@@ -113,6 +116,7 @@ Singleton {
         const max = parseInt(parts[1], 10);
         if (isNaN(current) || isNaN(max) || max <= 0) {
             available = false;
+            requestedPercent = -1;
             root.tracer.warn("applyProbe.parseFailed", function() { return { current: current, max: max } });
             return;
         }

@@ -82,13 +82,7 @@ Item {
 
     function _activateSelected(shiftPressed) {
         tracer.info("activateSelected", function() { return { shiftPressed: shiftPressed, inTree: root.controller ? root.controller.isInTree() : false }; });
-        if (root.controller && root.controller.isInTree()) {
-            if (root.controller.currentTreeKey)
-                return targetResolver.activateTreeRowByKey(root.controller.currentTreeKey, null);
-            return false;
-        }
-
-        var result = root.controller ? root.controller.selectedResult() : null;
+        var result = root.selectedActionTarget();
         if (!result)
             return false;
 
@@ -200,7 +194,7 @@ Item {
     }
 
     function adjustSelectedValue(delta) {
-        return root.runInteractionForKey(delta < 0 ? "h" : "l").success;
+        return delta !== 0 && root.runInteractionForKey(delta < 0 ? "h" : "l").success;
     }
 
     function toggleSelectedMute() {
@@ -283,13 +277,8 @@ Item {
 
     function _handleActivationWithConfirm() {
         tracer.info("_handleActivationWithConfirm", function() { return {}; });
-        if (root.controller && root.controller.isInTree()) {
-            if (root.controller.currentTreeKey)
-                return { close: targetResolver.activateTreeRowByKey(root.controller.currentTreeKey, null), closeRequested: false };
-            return { close: false, success: false };
-        }
-
-        var result = root.controller ? root.controller.selectedResult() : null;
+        // Activation follows the logical selected row, even during tree reconciliation.
+        var result = root.selectedActionTarget();
         if (!result)
             return { close: false, success: false };
 

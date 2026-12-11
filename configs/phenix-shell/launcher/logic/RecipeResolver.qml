@@ -47,7 +47,7 @@ Singleton {
     }
 
     function resolveActivate(target, options) {
-        if (target.switchActions && !hasReplaceQuery(target))
+        if (target.switchActions && !(target.projection && target.projection.explicitAction) && !hasReplaceQuery(target))
             return normalizeRecipeArray([["toggle-control"]]);
 
         if (target.recipes && target.recipes.activate)

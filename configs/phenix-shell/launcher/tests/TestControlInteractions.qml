@@ -29,8 +29,13 @@ QtObject {
         var switchKeys = RecipeResolver.effectiveInteractions(sw);
         var enter = RecipeResolver.effectiveRecipe(sw, "activate");
         function check(ok, label) { return { ok: !!ok, label: label, detail: "" }; }
+        var explicit = Object.assign({}, sw, {
+            projection: { explicitAction: true },
+            recipes: { activate: [["run-action", { action: "off" }]] }
+        });
+        var explicitEnter = RecipeResolver.effectiveRecipe(explicit, "activate");
         var failed = executor.executeRecipe([["set-control", { value: 10 }], ["close"]], slider);
-        var profile = port.adjust({ kind: "slider", target: "power-profile", value: 2, step: 1 }, 1);
+        var profile = port.adjust({ kind: "slider", target: "power-profile", value: 0, step: 1 }, 1);
         return { name: "ControlInteractions", results: [
             check(keys.h.recipe[0].kind === "adjust-control" && keys.h.recipe[0].args.delta === -1, "slider-decrease-wins-over-mute"),
             check(keys.l.recipe[0].kind === "adjust-control" && keys.l.recipe[0].args.delta === 1, "slider-increase-wins-over-mute"),
@@ -38,6 +43,7 @@ QtObject {
             check(switchKeys.h.recipe[0].args.prefer[0] === "off", "switch-off"),
             check(switchKeys.l.recipe[0].args.prefer[0] === "on", "switch-on"),
             check(enter.length === 1 && enter[0].kind === "toggle-control", "switch-enter-keeps-open"),
+            check(explicitEnter.length === 1 && explicitEnter[0].args.action === "off", "explicit-query-action-not-toggle"),
             check(executor.resolveAction(sw, { prefer: ["off"] }).id === "off", "explicit-off-not-toggle"),
             check(executor.resolveAction(sw, { prefer: ["on"] }).id === "on", "explicit-on-not-toggle"),
             check(executor.resolveAction(sw, { prefer: ["missing"] }) === null, "missing-action-does-not-toggle"),

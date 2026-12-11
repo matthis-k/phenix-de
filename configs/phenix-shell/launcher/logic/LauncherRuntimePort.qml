@@ -50,18 +50,10 @@ QtObject {
         if (!controller || !target || !target.control)
             return false;
 
-        target.control = Object.assign({}, target.control, { value: Number(value) });
-
         var key = controller.rowKey(target);
-        var row = key ? controller.findTreeRowData(key) : null;
-        if (row && row.control)
-            row.control = Object.assign({}, row.control, { value: Number(value) });
-        var parent = key ? controller.findParentResultByKey(key) : null;
-        var index = parent ? controller.results.indexOf(parent) : -1;
-        if (index >= 0)
-            controller.treeSwitchRefreshRequested(index);
-
-        controller.resultsRefreshRequested();
+        controller.navigation.patchRow(key, {
+            control: Object.assign({}, target.control, { value: Number(value) })
+        });
         Qt.callLater(function() {
             if (controller && typeof controller.searchRequested === "function")
                 controller.searchRequested(controller.query, controller.generation);

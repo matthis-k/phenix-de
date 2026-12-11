@@ -924,6 +924,11 @@ PanelWindow {
                     if (event.modifiers & Qt.ControlModifier)
                         return handleCtrlKey(event);
 
+                    if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                        controller.navigation.moveSelection(event.key === Qt.Key_Up ? -1 : 1);
+                        return true;
+                    }
+
                     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                         return handleActivationKey(event);
 
