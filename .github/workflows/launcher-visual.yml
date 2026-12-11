@@ -36,6 +36,14 @@ jobs:
             height: 480
             suite: policies
             seed: 314159
+          - width: 1366
+            height: 768
+            suite: files
+            seed: 271828
+          - width: 800
+            height: 480
+            suite: files
+            seed: 314159
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
       - uses: cachix/install-nix-action@a49548c11d9846ad46ecc0115273879b045f001c # v31
@@ -45,6 +53,9 @@ jobs:
             experimental-features = nix-command flakes
             accept-flake-config = true
             max-jobs = auto
+      - name: Check scoped discovery worker
+        if: matrix.suite == 'files'
+        run: nix develop .#launcher-visual --command python configs/phenix-shell/launcher/tests/test_file_discovery.py
       - name: Replay native launcher input and capture
         run: |
           nix develop .#launcher-visual --command python configs/phenix-shell/launcher/tests/run-launcher-render-tests.py \

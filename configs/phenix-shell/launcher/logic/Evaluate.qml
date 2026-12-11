@@ -152,7 +152,10 @@ Singleton {
 
         var tokenFlowResult = null;
         var childQuery = query;
-        var childCtx = ctx;
+        // A provider that explicitly returns resolved discovery results has
+        // already performed candidate selection within its own scope.
+        var childCtx = node.kind === "backend" && node.behavior && node.behavior.providerDiscovery
+            ? Object.assign({}, ctx, {candidateIds:null,providerDiscovery:true}) : ctx;
         var tokenFlow = null;
         var scopeContinuation = null;
         if (node.kind !== "root" && node.kind !== "backend") {
@@ -188,7 +191,7 @@ Singleton {
         // Skip skipped-depth penalty when parent consumed tokens via token flow.
         // Children evaluating residual tokens (e.g. "ger" after parent consumed "vpn")
         // should not be penalized for their parent not matching the residual token.
-        if (own.value > 0 && !query.isEmpty && !ctx.tokenFlow) {
+        if (own.value > 0 && !query.isEmpty && !ctx.tokenFlow && !ctx.providerDiscovery) {
             var depthMultiplier = skippedDepthMultiplier(node, ownEvidence, query, ctx);
             if (depthMultiplier < 1) {
                 own.value = Tokenize.clamp(own.value * depthMultiplier);

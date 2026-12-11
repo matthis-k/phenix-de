@@ -206,6 +206,7 @@ Singleton {
     property var _infHaystackCache: ({})
 
     function inferCoveredTokenIndexes(e, query) {
+        if (e.tokenIndexes && e.tokenIndexes.length) return e.tokenIndexes.slice();
         var cached = e.__coveredIdx;
         if (cached) return cached;
         var covered = [];

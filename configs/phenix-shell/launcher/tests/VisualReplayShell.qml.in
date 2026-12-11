@@ -26,6 +26,12 @@ ShellRoot {
             launcher.open("desktop");
             return JSON.stringify({ ok: true });
         }
+        function fileMode(): string {
+            launcher.interactJson(JSON.stringify({action:"reset"}));
+            fixtures.useSearchPolicies = true;
+            launcher.open(["files"]);
+            return JSON.stringify({ok:true});
+        }
         function policyTrace(payload: string): string {
             return launcher.debugPolicies(payload);
         }

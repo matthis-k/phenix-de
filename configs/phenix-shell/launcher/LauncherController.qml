@@ -134,6 +134,7 @@ Item {
     P.ExpandOnTrailingSpace {}
     P.TokenFlowPolicies {}
     P.ContinuationPolicies {}
+    P.DiscoveryEvidencePolicy {}
     P.TakeoverPolicies {}
     P.ExpandRetainPolicies {}
     P.RiskGatePolicy {}

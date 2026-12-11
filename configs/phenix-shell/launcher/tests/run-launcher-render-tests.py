@@ -67,6 +67,14 @@ class Replay:
         inventory.write_text(json.dumps(self.inventory, indent=2))
         shutil.copyfile(inventory, self.output / "desktop-inventory.json")
         self.env.update(PHENIX_SHELL_DESKTOP_FIXTURE=str(inventory), QML_XHR_ALLOW_FILE_READ="1")
+        self.file_root = work / "file-fixture"
+        for relative in ("Documents/Subfolder/diagram.png", "Documents/Subfolder/deep/preview.PNG",
+                         "Documents/Subfolder/document A.pdf", "Documents/Other/outside.png",
+                         "Docs/Unrelated/ignored.png", "Documents/Document A.txt"):
+            file = self.file_root / relative
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.touch()
+        self.env.update(PHENIX_SHELL_FILE_ROOT=str(self.file_root), PHENIX_SHELL_FILE_TEST_DELAY_MS="1400")
         self.config = work / "quickshell"
         shutil.copytree(SHELL, self.config)
         shutil.copyfile(HERE / "VisualReplayShell.qml.in", self.config / "shell.qml")
@@ -362,6 +370,41 @@ class Replay:
         self.report["policy_trials"].append(record)
         return s, match
 
+    def run_files(self):
+        require(self.ipc("fileMode").get("ok"), "File mode unavailable")
+        self.settle("")
+        self.interact("setQuery", query="~ docs subfolder .png")
+        def partial():
+            state = self.state()
+            return state if state["loading"] and any(r["title"] == "diagram.png" for r in state["rows"]) else None
+        first = wait_for(partial, "first file result while search is pending")
+        self.check("files:live-first-result", first["loading"])
+        progress = next(p for p in first["discoveryProgress"] if p["backendId"] == "files")
+        self.check("files:unknown-total", progress["total"] is None and progress["visitedEntries"] > 0)
+        self.screenshot(self.output / "files-live.png")
+        self.report["captures"].append({"name":"files-live","png":"files-live.png"})
+        (self.output / "files-live.json").write_text(json.dumps(first, indent=2))
+        done = self.capture("files-01-scoped-png", "~ docs subfolder .png")
+        self.check("files:progressive-directory-claims", {r["title"] for r in done["rows"]} == {"diagram.png", "preview.PNG"})
+        self.check("files:completion-clears-loading", not done["loading"])
+        self.check("files:stable-selection", first["selectedKey"] == done["selectedKey"])
+        self.interact("setQuery", query="~/Documents/")
+        browse = self.capture("files-02-direct-browse", "~/Documents/")
+        self.check("files:direct-only", {r["title"] for r in browse["rows"]} == {"Subfolder","Other","Document A.txt"})
+        self.interact("setQuery", query="~/Documents/document A")
+        named = self.capture("files-03-name-with-space", "~/Documents/document A")
+        self.check("files:literal-space-filename", {r["title"] for r in named["rows"]} == {"document A.pdf","Document A.txt"})
+        self.interact("setQuery", query="~ docs subfolder .png")
+        wait_for(partial, "pending generation before cancellation")
+        self.interact("setQuery", query="~/Documents/no-such-file-zz")
+        empty = self.capture("files-04-cancelled-old-generation", "~/Documents/no-such-file-zz")
+        self.check("files:cancelled-generation-not-republished", not empty["rows"])
+        time.sleep(1.5)
+        self.check("files:late-result-rejected", not self.state()["rows"])
+        self.interact("setQuery", query="@file")
+        home = self.capture("files-05-prefix-root", "@file")
+        self.check("files:empty-prefix-root", {r["title"] for r in home["rows"]} == {"Documents","Docs"})
+
     def run_policies(self):
         require(self.ipc("policyMode").get("ok"), "Policy mode unavailable")
         invariants = self.ipc("takeoverInvariants")
@@ -469,6 +512,9 @@ class Replay:
         if self.args.suite == "policies":
             self.run_policies()
             return
+        if self.args.suite == "files":
+            self.run_files()
+            return
         self.capture("01-empty", "")
         self.query("controls")
         self.capture("02-controls", "controls")
@@ -562,7 +608,7 @@ def main():
     parser.add_argument("--width", type=int, default=1366)
     parser.add_argument("--height", type=int, default=768)
     parser.add_argument("--baseline", type=Path)
-    parser.add_argument("--suite", choices=["controls", "policies"], default="controls")
+    parser.add_argument("--suite", choices=["controls", "policies", "files"], default="controls")
     parser.add_argument("--seed", type=int, default=271828)
     parser.add_argument("--tolerance", type=float, default=0.001)
     args = parser.parse_args()
