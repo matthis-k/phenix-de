@@ -291,21 +291,19 @@ Rectangle {
                 Layout.preferredWidth: 180
                 Layout.maximumWidth: 180
 
-                AudioLevelSlider {
+                LauncherSliderControl {
                     id: resultSliderControl
-                    visible: !root.result.control || root.result.control.target !== "power-profile"
+                    presentation: root.result.control && root.result.control.target === "power-profile"
+                        ? LauncherSliderControl.PowerProfile
+                        : root.hasSwitchActions(root.result) ? LauncherSliderControl.Audio : LauncherSliderControl.Level
                     from: root.result.control ? root.result.control.from || 0 : 0
                     to: root.result.control ? root.result.control.to || 100 : 100
                     stepSize: root.result.control ? root.result.control.step || 1 : 1
                     value: root.sliderValue
                     valueText: Math.round(root.sliderValue) + "%"
-                    sliderFocusPolicy: Qt.NoFocus
-                    showIcon: root.hasSwitchActions(root.result)
                     iconName: root.sliderIconName()
                     iconColor: root.sliderNode && root.sliderNode.audio && root.sliderNode.audio.muted ? Config.styling.critical : Config.styling.text0
                     accentColor: root.sliderNode && root.sliderNode.audio && root.sliderNode.audio.muted ? Config.styling.critical : Config.colors.blue
-                    valueTextWidth: 34
-                    iconSize: 18
                     enabled: root.sliderEnabled()
                     Layout.fillWidth: true
                     onIconClicked: {
@@ -315,14 +313,6 @@ Rectangle {
                         }
                     }
                     onValueModified: root.applySliderValue(value)
-                }
-
-                PowerProfileSlider {
-                    id: profileControl
-                    visible: !!root.result.control && root.result.control.target === "power-profile"
-                    value: root.sliderValue
-                    onValueModified: root.applySliderValue(value)
-                    Layout.fillWidth: true
                 }
             }
         }
@@ -644,7 +634,7 @@ Rectangle {
         var rowPoint = root.mapToItem(null, 0, 0);
         var bounds = { x: rowPoint.x, y: rowPoint.y, width: root.width, height: root.height };
         if (sliderColumn.visible) {
-            var control = profileControl.visible ? profileControl : resultSliderControl;
+            var control = resultSliderControl;
             var item = control.controlGeometry();
             metrics.push(Object.assign(item, { key: key, kind: "slider", row: bounds }));
         } else if (switchColumn.visible && root.hasSwitchActions(root.result)) {

@@ -585,6 +585,9 @@ class Replay:
                 if sid=="icon":
                     expected=min(props["width"],props["height"],props["implicitSize"])
                     self.check(case+":aspect-size",state["properties"]["renderedSize"]==expected)
+                if sid=="slider":
+                    self.check(case+":full-track",state["properties"]["trackThickness"]>=28)
+                    self.check(case+":single-grip",state["properties"]["indicatorLength"]>=state["properties"]["trackThickness"]-2)
                 if not (sid=="badge" and props.get("text")==""):
                     state = self.state()
                     self.check(case+":geometry",geometry_ok(state))

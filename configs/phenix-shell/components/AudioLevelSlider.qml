@@ -1,89 +1,50 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQml
 import qs.services
 
-Item {
+RowLayout {
     id: root
 
     property string iconName: "audio-volume-high-symbolic"
     property color iconColor: Config.styling.text0
-    property bool showIcon: true
-    property string valueText: ""
-    property real from: 0
-    property real to: 100
-    property real value: 0
-    property real stepSize: 1
-    property int sliderFocusPolicy: Qt.TabFocus | Qt.ClickFocus
-    property bool enabled: true
-    property color accentColor: Config.colors.blue
     property real iconSize: 20
-    property real valueTextWidth: 42
+    property alias from: level.from
+    property alias to: level.to
+    property alias value: level.value
+    property alias stepSize: level.stepSize
+    property alias valueText: level.valueText
+    property alias sliderFocusPolicy: level.sliderFocusPolicy
+    property alias accentColor: level.accentColor
+    property alias valueTextWidth: level.valueTextWidth
+    property alias accessibleName: level.accessibleName
 
     signal iconClicked
     signal valueModified(real value)
+    signal valueCommitted(real value)
 
-    function controlGeometry() {
-        var point = slider.mapToItem(null, 0, 0);
-        return { x: point.x, y: point.y, width: slider.width, height: slider.height, value: slider.value, enabled: slider.enabled };
-    }
+    spacing: Config.spacing.sm
 
-    implicitWidth: row.implicitWidth
-    implicitHeight: row.implicitHeight
+    function controlGeometry() { return level.controlGeometry(); }
 
-    RowLayout {
-        id: row
-        anchors.fill: parent
-        spacing: Config.spacing.sm
-
-        Icon {
-            visible: root.showIcon
-            Layout.preferredWidth: root.iconSize
-            Layout.minimumWidth: root.iconSize
-            Layout.maximumWidth: root.iconSize
-            Layout.preferredHeight: root.iconSize
+    ActionButton {
+        objectName: "mute"
+        Layout.preferredWidth: root.iconSize
+        Layout.preferredHeight: root.iconSize
+        highlightThickness: 0
+        accessibleName: qsTr("Toggle mute")
+        contentItem: Icon {
             iconName: root.iconName
             color: root.iconColor
             implicitSize: root.iconSize
-
-            ActionButton {
-                anchors.fill: parent
-                visible: root.showIcon
-                enabled: root.enabled
-                highlightThickness: 0
-                onClicked: root.iconClicked()
-            }
         }
+        onClicked: root.iconClicked()
+    }
 
-        StyledSlider {
-            id: slider
-            Layout.fillWidth: true
-            enabled: root.enabled
-            from: root.from
-            to: root.to
-            stepSize: root.stepSize
-            focusPolicy: root.sliderFocusPolicy
-            accentColor: root.accentColor
-
-            Binding {
-                target: slider
-                property: "value"
-                value: root.value
-                when: !slider.pressed
-            }
-
-            onMoved: root.valueModified(value)
-        }
-
-        Text {
-            Layout.preferredWidth: root.valueTextWidth
-            Layout.minimumWidth: root.valueTextWidth
-            Layout.maximumWidth: root.valueTextWidth
-            horizontalAlignment: Text.AlignRight
-            text: root.valueText
-            color: Config.styling.text2
-            font.pixelSize: 11
-            font.bold: true
-        }
+    InlineValueSlider {
+        id: level
+        Layout.fillWidth: true
+        accessibleName: qsTr("Volume")
+        onValueModified: requested => root.valueModified(requested)
+        onValueCommitted: requested => root.valueCommitted(requested)
     }
 }

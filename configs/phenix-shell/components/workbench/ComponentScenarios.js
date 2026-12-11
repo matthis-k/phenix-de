@@ -44,6 +44,17 @@ function scenarios(id) {
                 {op:"expect",path:"properties.value",fromRemembered:"value",delta:-5},{op:"capture",name:"dragged"}]},
             {id:"disabled",properties:{enabled:false},steps:[{op:"drag",from:0.5,to:0.85},{op:"expect",path:"properties.value",equals:50}]}
         ],
+        "vertical-slider":[
+            {id:"keyboard-direction",steps:[
+                {op:"click",target:"slider"},{op:"key",key:"Up"},
+                {op:"expect",path:"properties.modelValue",minimum:55,maximum:60},
+                {op:"key",key:"Down"},{op:"expect",path:"properties.modelValue",minimum:50,maximum:55},
+                {op:"edit",property:"modelValue",value:100},{op:"expect",path:"targets.slider.value",equals:100},
+                {op:"capture",name:"maximum"}]}],
+        "inline-slider":[{id:"drag",steps:[
+            {op:"drag",target:"slider",from:0.5,to:0.85},
+            {op:"expect",path:"properties.modelValue",minimum:70,maximum:100},
+            {op:"expect",path:"events.committed",equals:1},{op:"capture",name:"dragged"}]}],
         "switch-row":[
             {id:"all-targets",steps:[
                 {op:"click",target:"label"},{op:"expect",path:"properties.checked",equals:true},
@@ -65,6 +76,10 @@ function scenarios(id) {
                 {op:"expect",path:"events.toggled",equals:0},{op:"expect",path:"events.navigated",equals:0}]}
         ],
         "labeled-slider":[
+            {id:"icon-cell-square",steps:[
+                {op:"expect",path:"targets.iconCell.width",minimum:35},
+                {op:"remember",name:"height",path:"targets.iconCell.height"},
+                {op:"expect",path:"targets.iconCell.width",fromRemembered:"height"}]},
             {id:"pointer-keyboard-commit",steps:[
                 {op:"drag",target:"slider",from:0.5,to:0.85},
                 {op:"expect",path:"properties.modelValue",minimum:70,maximum:100},

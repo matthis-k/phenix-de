@@ -90,7 +90,7 @@ ColumnLayout {
             Layout.preferredHeight: modeSlider.implicitHeight
             Layout.alignment: Qt.AlignVCenter
 
-            StyledSlider {
+            ControlledSlider {
                 id: modeSlider
                 anchors.fill: parent
                 from: 0
@@ -100,24 +100,11 @@ ColumnLayout {
                 focusPolicy: Qt.NoFocus
                 accentColor: root.modeColor()
 
-                Binding {
-                    target: modeSlider
-                    property: "value"
-                    value: root.value
-                    when: !modeSlider.pressed
-                }
-
-                onMoved: root.valueModified(value)
+                observedValue: root.value
+                Accessible.name: qsTr("Power profile")
+                onValueModified: requested => root.valueModified(requested)
             }
 
-            Rectangle {
-                width: 2
-                height: 6
-                radius: width / 2
-                color: Config.styling.bg8
-                x: Math.round(parent.width / 2 - width / 2)
-                anchors.verticalCenter: parent.verticalCenter
-            }
         }
 
         Icon {
