@@ -25,16 +25,18 @@
 
       # Backport the Nixpkgs 0.3.2 update without moving the shared Qt stack.
       # Use the same derivation for the installed shell and its development environment.
-      quickshell = pkgs.quickshell.overrideAttrs (finalAttrs: _: {
-        version = "0.3.2";
-        src = pkgs.fetchFromGitea {
-          domain = "git.outfoxxed.me";
-          owner = "quickshell";
-          repo = "quickshell";
-          tag = "v${finalAttrs.version}";
-          hash = "sha256-lPbqsyAD5ZoGFMZ1eqAlTULfeP5Nwhy+XvOowF7BE+E=";
-        };
-      });
+      quickshell = pkgs.quickshell.overrideAttrs (
+        finalAttrs: _: {
+          version = "0.3.2";
+          src = pkgs.fetchFromGitea {
+            domain = "git.outfoxxed.me";
+            owner = "quickshell";
+            repo = "quickshell";
+            tag = "v${finalAttrs.version}";
+            hash = "sha256-lPbqsyAD5ZoGFMZ1eqAlTULfeP5Nwhy+XvOowF7BE+E=";
+          };
+        }
+      );
 
       shellRuntimeInputs =
         (with pkgs; [
