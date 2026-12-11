@@ -64,8 +64,6 @@ Item {
     ControlInteractionController {
         id: controlHandler
         controller: root.controller
-        targetResolver: targetResolver
-        commandExecutor: commandExecutor
     }
 
     ResultActionResolver {
@@ -202,11 +200,11 @@ Item {
     }
 
     function adjustSelectedValue(delta) {
-        return controlHandler.adjustSelectedValue(delta);
+        return root.runInteractionForKey(delta < 0 ? "h" : "l").success;
     }
 
     function toggleSelectedMute() {
-        return controlHandler.toggleSelectedMute();
+        return root.runInteractionForKey("m").success;
     }
 
     function refreshSwitchResult(result, action) {

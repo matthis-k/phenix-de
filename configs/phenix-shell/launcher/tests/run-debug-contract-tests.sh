@@ -130,7 +130,7 @@ echo "--- Policy Trace Contract ---"
 
 # Get a node with policy traces
 CONTROL_DATA=$(call_debug "debugPolicies" '{"query":"phenix","check":"control-interactions"}')
-if echo "$CONTROL_DATA" | jq -e '.data.passed == true' >/dev/null 2>&1; then
+if echo "$CONTROL_DATA" | jq -e '.result.passed == true' >/dev/null 2>&1; then
   pass "control-interactions"
 else
   fail "control-interactions" "$CONTROL_DATA"

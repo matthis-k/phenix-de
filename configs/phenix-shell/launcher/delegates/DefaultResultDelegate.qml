@@ -290,9 +290,9 @@ Rectangle {
                         checked: root.liveSwitchState
                         anchors.fill: parent
                         onToggled: {
-                            if (root.controller) {
-                                root.selectThisResult();
-                                root.controller.activateResultAction(root.result, "toggle");
+                            if (root.controller && root.selectThisResult()) {
+                                var target = root.controller.findTreeRowData(root.controller.rowKey(root.result));
+                                root.controller.activateResultAction(target, "toggle");
                             }
                         }
                     }

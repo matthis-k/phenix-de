@@ -31,7 +31,15 @@ Singleton {
     })
     readonly property bool busy: currentOperationRunning
 
-    readonly property int percent: available && maxValue > 0 ? Math.round((currentValue / maxValue) * 100) : 0
+    // Keep the latest desired value visible until a post-write probe confirms it.
+    // Only one setter process may run; intermediate drag values are superseded.
+    property int requestedPercent: -1
+    property int pendingPercent: -1
+    property int activePercent: -1
+    property int requestRevision: 0
+    property int probeRevision: -1
+    readonly property int observedPercent: available && maxValue > 0 ? Math.round((currentValue / maxValue) * 100) : 0
+    readonly property int percent: requestedPercent >= 0 ? requestedPercent : observedPercent
     readonly property string iconName: {
         if (!available)
             return "display-brightness-off-symbolic";
@@ -112,10 +120,20 @@ Singleton {
         currentValue = current;
         maxValue = max;
         available = true;
+        if (probeRevision === requestRevision && activePercent < 0 && pendingPercent < 0)
+            requestedPercent = -1;
         root.tracer.debug("brightnessProbed", function() { return { current: current, max: max, percent: root.percent } });
     }
 
     function refresh() {
+        if (activePercent >= 0 || pendingPercent >= 0)
+            return;
+        if (probe.running) {
+            if (requestedPercent >= 0)
+                refreshDelay.restart();
+            return;
+        }
+        probeRevision = requestRevision;
         root.tracer.trace("refresh");
         probe.exec({
             command: [
@@ -132,13 +150,28 @@ Singleton {
             return;
         }
 
+        if (!isFinite(Number(targetPercent)))
+            return false;
         const clamped = Math.max(0, Math.min(100, Math.round(targetPercent)));
+        if (requestedPercent === clamped)
+            return true;
+        requestedPercent = clamped;
+        pendingPercent = clamped;
+        requestRevision += 1;
         root.tracer.info("setPercent", function() { return { target: clamped } });
-        beginOperation("set-brightness", `${clamped}%`);
+        startPendingSet();
+        return true;
+    }
+
+    function startPendingSet() {
+        if (activePercent >= 0 || pendingPercent < 0 || setter.running)
+            return;
+        activePercent = pendingPercent;
+        pendingPercent = -1;
+        beginOperation("set-brightness", `${activePercent}%`);
         setter.exec({
-            command: ["brightnessctl", "-q", "-n2", "-c", "backlight", "set", `${clamped}%`]
+            command: ["brightnessctl", "-q", "-n2", "-c", "backlight", "set", `${activePercent}%`]
         });
-        refreshDelay.restart();
     }
 
     function adjust(delta) {
@@ -173,15 +206,26 @@ Singleton {
             onStreamFinished: root.applyProbe(text)
         }
         function onExited(exitCode) {
-            if (exitCode !== 0)
-                root.available = false;
+            if (exitCode !== 0) {
+                if (root.probeRevision === root.requestRevision && root.activePercent < 0 && root.pendingPercent < 0) {
+                    root.available = false;
+                    root.requestedPercent = -1;
+                }
+            }
         }
     }
 
     Process {
         id: setter
         function onExited(exitCode) {
+            root.activePercent = -1;
+            if (root.pendingPercent >= 0) {
+                Qt.callLater(root.startPendingSet);
+                return;
+            }
             root.finishOperation(exitCode === 0, `set brightness failed (${exitCode})`);
+            if (exitCode !== 0)
+                root.requestedPercent = -1;
             refreshDelay.restart();
         }
     }

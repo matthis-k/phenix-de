@@ -187,7 +187,7 @@ Item {
         if (loaded.activated)
             loaded.activated.connect(function() {
                 if (!root.removing)
-                    root.activated(root.key);
+                    root.activated(root.controller ? root.controller.rowKey(root.result) : root.key);
             });
     }
 
