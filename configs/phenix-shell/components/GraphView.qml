@@ -509,11 +509,19 @@ Item {
 
             const names = root.renderNames();
             for (let n = 0; n < names.length; n++) {
-                const item = root.series(names[n]);
-                const data = root._seriesPoints(item, view);
-                if (!item || !root.isSeriesVisible(names[n]) || data.length === 0)
+                const name = names[n];
+                if (!root.isSeriesVisible(name))
                     continue;
 
+                const item = root.series(name);
+                if (!item)
+                    continue;
+
+                const data = root._seriesPoints(item, view);
+                if (data.length === 0)
+                    continue;
+
+                const collector = root._seriesUsesCollector(item) ? item.collector : null;
                 ctx.strokeStyle = item.color || Config.colors.blue;
                 ctx.lineWidth = item.lineWidth !== undefined ? item.lineWidth : 1.6;
                 ctx.beginPath();
@@ -538,7 +546,6 @@ Item {
                     if (drawn === 0) {
                         ctx.moveTo(x, y);
                     } else {
-                        const collector = root._seriesUsesCollector(item) ? item.collector : null;
                         const connect = collector ? collector.connects(lastViewPoint, viewPoint) : true;
                         if (connect) {
                             ctx.lineTo(x, y);
