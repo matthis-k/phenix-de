@@ -7,12 +7,21 @@ Slider {
 
     property color accentColor: Config.colors.blue
     property color grooveColor: Config.styling.bg5
-    property color indicatorColor: Config.styling.text0
+    property color indicatorColor: accentColor
     property real indicatorThickness: 5
+    property real trackGap: 3
     readonly property real trackThickness: Math.max(0, horizontal ? availableHeight : availableWidth)
-    readonly property real indicatorLength: Math.max(0, trackThickness - 2)
-    readonly property real trackRadius: Math.min(7, trackThickness / 2)
+    readonly property real indicatorLength: trackThickness
+    readonly property real bodyThickness: Math.max(0, trackThickness - 4)
     readonly property real axisPosition: horizontal ? visualPosition : 1 - position
+    readonly property real axisExtent: Math.max(0, horizontal ? availableWidth : availableHeight)
+    readonly property real gripWidth: Math.max(0,Math.min(indicatorThickness,axisExtent))
+    readonly property real gripCenter: axisPosition * (axisExtent - gripWidth) + gripWidth / 2
+    readonly property real leadingLength: Math.max(0,gripCenter - gripWidth / 2 - trackGap)
+    readonly property real trailingStart: Math.min(axisExtent,gripCenter + gripWidth / 2 + trackGap)
+    readonly property real trailingLength: Math.max(0,axisExtent-trailingStart)
+    readonly property bool reverse: vertical || mirrored
+    readonly property color activeTrackColor: enabled ? accentColor : Config.colorWithOpacity(accentColor,0.35)
 
     implicitWidth: horizontal ? 160 : 28
     implicitHeight: horizontal ? 28 : 160
@@ -20,55 +29,59 @@ Slider {
     hoverEnabled: true
     focusPolicy: Qt.TabFocus | Qt.ClickFocus
 
-    background: Rectangle {
-        id: track
+    // Two simple segments with rounded exterior ends and smaller interior
+    // corners. Geometry is derived from the native Slider position.
+    component TrackSegment: Rectangle {
+        required property bool leading
+        required property real extent
+        required property real offset
+
+        visible: extent > 0
+        x: root.horizontal ? offset : (parent.width-width)/2
+        y: root.horizontal ? (parent.height-height)/2 : offset
+        width: root.horizontal ? extent : root.bodyThickness
+        height: root.horizontal ? root.bodyThickness : extent
+        radius: Math.min(root.bodyThickness/2,extent/2)
+        readonly property real innerRadius: Math.min(3,radius)
+        topLeftRadius: leading ? radius : innerRadius
+        topRightRadius: root.horizontal ? (leading ? innerRadius : radius) : topLeftRadius
+        bottomLeftRadius: root.horizontal ? topLeftRadius : (leading ? innerRadius : radius)
+        bottomRightRadius: root.horizontal ? topRightRadius : bottomLeftRadius
+        color: leading !== root.reverse ? root.activeTrackColor : root.grooveColor
+    }
+
+    background: Item {
         x: root.leftPadding
         y: root.topPadding
         width: root.availableWidth
         height: root.availableHeight
-        radius: root.trackRadius
-        color: root.grooveColor
 
-        readonly property real extent: root.horizontal ? width : height
-        readonly property real center: root.axisPosition * Math.max(0, extent - root.indicatorThickness)
-            + Math.min(extent, root.indicatorThickness) / 2
-        readonly property bool reverse: root.vertical || root.mirrored
-        readonly property real filled: root.position <= 0 ? 0 : root.position >= 1 ? extent
-            : reverse ? extent - center : center
-
-        Rectangle {
-            visible: track.filled > 0
-            x: root.horizontal && track.reverse ? track.width - width : 0
-            y: root.vertical ? track.height - height : 0
-            width: root.horizontal ? track.filled : track.width
-            height: root.horizontal ? track.height : track.filled
-            radius: Math.min(root.trackRadius, track.filled / 2)
-            topLeftRadius: (root.vertical || root.horizontal && track.reverse) && root.position < 1 ? 0 : radius
-            topRightRadius: (root.vertical || root.horizontal && !track.reverse) && root.position < 1 ? 0 : radius
-            bottomLeftRadius: root.horizontal && track.reverse && root.position < 1 ? 0 : radius
-            bottomRightRadius: root.horizontal && !track.reverse && root.position < 1 ? 0 : radius
-            color: root.enabled ? root.accentColor : Config.colorWithOpacity(root.accentColor, 0.35)
-        }
+        TrackSegment { leading: true; extent:root.leadingLength; offset:0 }
+        TrackSegment { leading: false; extent:root.trailingLength; offset:root.trailingStart }
 
         Rectangle {
             anchors.fill: parent
+            anchors.margins: -1
             color: "transparent"
-            radius: parent.radius
-            border.width: root.visualFocus ? 2 : root.hovered && root.enabled ? 1 : 0
-            border.color: root.visualFocus ? Config.styling.primaryAccent : Config.styling.bg7
+            radius: Math.min(12,root.trackThickness/2+1)
+            border.width: root.visualFocus ? 1 : 0
+            border.color: Config.styling.primaryAccent
         }
     }
 
-    handle: Rectangle {
-        width: root.horizontal ? Math.min(root.indicatorThickness, root.availableWidth) : root.indicatorLength
-        height: root.horizontal ? root.indicatorLength : Math.min(root.indicatorThickness, root.availableHeight)
-        x: root.leftPadding + (root.horizontal ? root.axisPosition * Math.max(0, root.availableWidth - width)
-            : (root.availableWidth - width) / 2)
-        y: root.topPadding + (root.horizontal ? (root.availableHeight - height) / 2
-            : root.axisPosition * Math.max(0, root.availableHeight - height))
-        radius: Math.min(2, width / 2, height / 2)
-        color: root.enabled ? root.indicatorColor : Config.styling.text2
-        border.color: Config.styling.bg0
-        border.width: 1
+    handle: Item {
+        width: root.horizontal ? root.gripWidth : root.indicatorLength
+        height: root.horizontal ? root.indicatorLength : root.gripWidth
+        x: root.leftPadding + (root.horizontal ? root.axisPosition * (root.axisExtent-root.gripWidth)
+            : (root.availableWidth-width)/2)
+        y: root.topPadding + (root.horizontal ? (root.availableHeight-height)/2
+            : root.axisPosition * (root.axisExtent-root.gripWidth))
+        Rectangle {
+            anchors.centerIn: parent
+            width: root.horizontal ? parent.width * (root.pressed ? 0.65 : 1) : parent.width
+            height: root.horizontal ? parent.height : parent.height * (root.pressed ? 0.65 : 1)
+            radius: Math.min(width,height)/2
+            color: root.enabled ? root.indicatorColor : Config.styling.text2
+        }
     }
 }

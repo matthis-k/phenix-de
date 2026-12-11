@@ -53,3 +53,5 @@ Official heuristic linter, pinned revision 6b14b705c2cda548cf7d40d0473320ffea5bb
 - Toggle progress is a derived binding with an animation, not an imperative duplicate of checked state.
 
 Manual review remains incomplete: graph rendering, dashboard service integrations, broad launcher action ownership, and all dynamic DTO boundaries still need deeper inspection. Changes must be verified by native CI before revising scores.
+
+Slider visual revision: inspired by Material 3's separate track segments, thumb-track gap and smaller inner corners (https://m3.material.io/components/sliders/overview and Android SliderDefaults). Preserve Phenix colors and native interaction. Grip is a thin rounded bar spanning slightly more than the thick track; no second indicator. Each native component scenario now writes ordered step screenshots and JSON states under steps/<scenario>/, alongside the settled captures. These are actual input replay frames, not a continuous video; timing-sensitive assertions remain in place.

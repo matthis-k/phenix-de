@@ -588,6 +588,9 @@ class Replay:
                 if sid=="slider":
                     self.check(case+":full-track",state["properties"]["trackThickness"]>=28)
                     self.check(case+":single-grip",state["properties"]["indicatorLength"]>=state["properties"]["trackThickness"]-2)
+                    metrics=state["properties"]
+                    self.check(case+":track-gap",metrics["leadingLength"]+metrics["trailingLength"]+metrics["indicatorThickness"]<=metrics["axisExtent"]+0.01)
+                    self.check(case+":grip-protrudes",metrics["indicatorLength"]>metrics["bodyThickness"])
                 if not (sid=="badge" and props.get("text")==""):
                     state = self.state()
                     self.check(case+":geometry",geometry_ok(state))
@@ -626,6 +629,18 @@ class Replay:
                 try:
                     select(story["id"],scenario.get("properties"))
                     remembered = {}
+                    # Raw step captures deliberately do not wait for animations
+                    # or change scenario timing (e.g. confirmation timeouts).
+                    sequence = self.output / "steps" / prefix
+                    sequence.mkdir(parents=True,exist_ok=True)
+                    frames = []
+                    def record_step(index, description):
+                        name=f"{index:02d}"
+                        self.screenshot(sequence/(name+".png"))
+                        (sequence/(name+".json")).write_text(json.dumps(self.state(),indent=2))
+                        frames.append({"step":index,"description":description,"image":name+".png","state":name+".json"})
+                        (sequence/"index.json").write_text(json.dumps(frames,indent=2))
+                    record_step(0,{"op":"initial"})
                     def read(state,path):
                         for key in path.split("."):
                             state=state[key]
@@ -675,6 +690,7 @@ class Replay:
                             self.check(label,True)
                         else:
                             raise AssertionError("Unknown story operation "+op)
+                        record_step(index+1,step)
                 except Exception as error:
                     self.report["scenario_failures"].append({"scenario":prefix,"error":str(error),"state":self.state()})
                     self.report["checks"].append({"name":prefix,"passed":False})

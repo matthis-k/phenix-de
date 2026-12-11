@@ -38,6 +38,13 @@ function scenarios(id) {
             {id:"disabled",properties:{enabled:false},steps:[{op:"click"},{op:"expect",path:"properties.checked",equals:false}]}
         ],
         "slider":[
+            {id:"endpoints",steps:[
+                {op:"edit",property:"value",value:0},{op:"expect",path:"properties.leadingLength",equals:0},
+                {op:"capture",name:"minimum"},
+                {op:"edit",property:"value",value:50},{op:"expect",path:"properties.leadingLength",minimum:1},
+                {op:"expect",path:"properties.trailingLength",minimum:1},{op:"capture",name:"middle"},
+                {op:"edit",property:"value",value:100},{op:"expect",path:"properties.trailingLength",equals:0},
+                {op:"capture",name:"maximum"}]},
             {id:"drag-keyboard",steps:[{op:"drag",from:0.5,to:0.85},
                 {op:"expect",path:"properties.value",minimum:70,maximum:100},
                 {op:"remember",name:"value",path:"properties.value"},{op:"key",key:"Left"},

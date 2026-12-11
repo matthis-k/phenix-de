@@ -22,7 +22,7 @@ function stories() {
         {id:"slider",title:"StyledSlider",source:"../StyledSlider.qml",
             defaults:{width:240,height:32,from:0,to:100,value:50,stepSize:5,enabled:true},
             axes:{value:[0,50,100],enabled:[true,false],width:[120,240,360],stepSize:[1,5,20],indicatorThickness:[4,6,8]},
-            observe:["enabled","value","from","to","stepSize","pressed","visualPosition","activeFocus","trackThickness","indicatorLength","indicatorThickness"]},
+            observe:["enabled","value","from","to","stepSize","pressed","visualPosition","activeFocus","trackThickness","indicatorLength","indicatorThickness","bodyThickness","trackGap","leadingLength","trailingLength","gripCenter","axisExtent"]},
         {id:"vertical-slider",title:"VerticalSlider",source:"VerticalSliderStory.qml",
             defaults:{width:40,height:200,modelValue:50,enabled:true,stepSize:5},
             axes:{width:[28,40,52],height:[140,200],modelValue:[0,50,100],enabled:[true,false],stepSize:[1,5,10]},
