@@ -120,6 +120,7 @@ Rectangle {
         spacing: Config.spacing.xxs
 
         RowLayout {
+            id: headerRow
             spacing: Config.spacing.sm
             Layout.alignment: Qt.AlignVCenter
             Layout.fillWidth: true
@@ -285,11 +286,14 @@ Rectangle {
 
                     DashboardToggleSwitch {
                         id: switchControl
+                        focusPolicy: Qt.NoFocus
                         checked: root.liveSwitchState
                         anchors.fill: parent
                         onToggled: {
-                            if (root.controller)
+                            if (root.controller) {
+                                root.selectThisResult();
                                 root.controller.activateResultAction(root.result, "toggle");
+                            }
                         }
                     }
                 }
@@ -313,6 +317,7 @@ Rectangle {
                     stepSize: root.result.control ? root.result.control.step || 1 : 1
                     value: root.sliderValue
                     valueText: Math.round(root.sliderValue) + "%"
+                    sliderFocusPolicy: Qt.NoFocus
                     showIcon: false
                     iconName: root.sliderIconName()
                     iconColor: root.sliderNode && root.sliderNode.audio && root.sliderNode.audio.muted ? Config.styling.critical : Config.styling.text0
@@ -679,19 +684,20 @@ Rectangle {
     }
 
     function applySliderValue(value) {
-        var control = root.result.control;
-        if (!control || control.kind !== "slider")
+        if (!root.controller || !root.selectThisResult())
             return;
-        if (control.target === "brightness") {
-            Brightness.setPercent(value);
-            return;
-        }
-        if (control.target === "pipewire" && root.sliderNode && root.sliderNode.audio)
-            root.sliderNode.audio.volume = Math.max(0, Math.min((control.to || 100) / 100, value / 100));
-        if (control.target === "power-profile") {
-            PowerProfiles.profile = root.modeFromIndex(value);
-            return;
-        }
+        root.controller.actions.setControlValue(root.controller.rowKey(root.result), value);
+    }
+
+    function selectThisResult() {
+        if (!root.controller)
+            return false;
+        var key = root.controller.rowKey(root.result);
+        var index = root.controller.results.findIndex(function(row) { return root.controller.rowKey(row) === key; });
+        if (index < 0)
+            return false;
+        root.controller.applyNavigationTarget({ key: key, parentIndex: index, depth: 0 });
+        return true;
     }
 
     function modeIndex(mode) {
@@ -780,7 +786,15 @@ Rectangle {
         return Config.styling.text2;
     }
 
+    // Restrict activation to the header; a child-row or control click is not a parent activation.
     TapHandler {
-        onSingleTapped: root.activated(root.result)
+        parent: headerRow
+        onSingleTapped: {
+            var position = point.position;
+            if ((switchColumn.visible && switchColumn.contains(headerRow.mapToItem(switchColumn, position)))
+                    || (sliderColumn.visible && sliderColumn.contains(headerRow.mapToItem(sliderColumn, position))))
+                return;
+            root.activated(root.result);
+        }
     }
 }

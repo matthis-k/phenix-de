@@ -129,6 +129,13 @@ done
 echo "--- Policy Trace Contract ---"
 
 # Get a node with policy traces
+CONTROL_DATA=$(call_debug "debugPolicies" '{"query":"phenix","check":"control-interactions"}')
+if echo "$CONTROL_DATA" | jq -e '.data.passed == true' >/dev/null 2>&1; then
+  pass "control-interactions"
+else
+  fail "control-interactions" "$CONTROL_DATA"
+fi
+
 POLICY_DATA=$(call_debug "debugPolicies" '{"query":"phenix"}')
 SOME_NODE=$(echo "$POLICY_DATA" | jq -r '.result.queryWide.visibleNodeCount' 2>/dev/null || echo "0")
 if [[ "$SOME_NODE" -gt 0 ]]; then

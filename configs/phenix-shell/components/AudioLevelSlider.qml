@@ -14,6 +14,7 @@ Item {
     property real to: 100
     property real value: 0
     property real stepSize: 1
+    property int sliderFocusPolicy: Qt.TabFocus | Qt.ClickFocus
     property bool enabled: true
     property color accentColor: Config.colors.blue
     property real iconSize: 20
@@ -56,6 +57,7 @@ Item {
             from: root.from
             to: root.to
             stepSize: root.stepSize
+            focusPolicy: root.sliderFocusPolicy
             accentColor: root.accentColor
 
             Binding {

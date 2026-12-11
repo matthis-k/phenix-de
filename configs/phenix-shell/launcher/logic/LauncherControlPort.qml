@@ -50,12 +50,20 @@ QtObject {
     }
 
     function setValue(control, value) {
-        if (!control)
+        if (!control || control.kind !== "slider" || !isFinite(Number(value)))
             return false;
+
+        var from = Number(control.from ?? 0);
+        var to = Number(control.to ?? (control.target === "power-profile" ? 2 : control.target === "brightness" ? 100 : 150));
+        if (!isFinite(from) || !isFinite(to) || from > to)
+            return false;
+        value = Math.max(from, Math.min(to, Number(value)));
 
         switch (control.target) {
         case "brightness":
-            brightness.setPercent(Number(value));
+            if (!brightness.available)
+                return false;
+            brightness.setPercent(value);
             return true;
         case "pipewire":
         case "audio":

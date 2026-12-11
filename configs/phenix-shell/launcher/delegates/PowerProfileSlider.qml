@@ -92,6 +92,7 @@ ColumnLayout {
                 to: 2
                 stepSize: 1
                 snapMode: Slider.SnapAlways
+                focusPolicy: Qt.NoFocus
                 accentColor: root.modeColor()
 
                 Binding {
@@ -102,10 +103,6 @@ ColumnLayout {
                 }
 
                 onMoved: root.valueModified(value)
-                onPressedChanged: {
-                    if (!pressed)
-                        root.valueModified(value);
-                }
             }
 
             Rectangle {

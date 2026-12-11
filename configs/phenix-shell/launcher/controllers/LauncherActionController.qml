@@ -193,6 +193,14 @@ Item {
         return resultActionResolver.activateResultAction(result, actionId);
     }
 
+    // Pointer controls resolve the same stable row identity as keyboard commands.
+    function setControlValue(key, value) {
+        var target = root.controller && key ? root.controller.findTreeRowData(key) : null;
+        if (!target || !target.control || target.control.kind !== "slider")
+            return false;
+        return commandExecutor.execute({ kind: "set-control", args: { value: value } }, target).success;
+    }
+
     function adjustSelectedValue(delta) {
         return controlHandler.adjustSelectedValue(delta);
     }

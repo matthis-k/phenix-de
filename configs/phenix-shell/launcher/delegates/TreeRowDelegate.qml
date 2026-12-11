@@ -239,11 +239,14 @@ Rectangle {
 
                     DashboardToggleSwitch {
                         id: switchControl
+                        focusPolicy: Qt.NoFocus
                         checked: root.liveSwitchState
                         anchors.fill: parent
                         onToggled: {
-                            if (root.controller)
+                            if (root.controller) {
+                                root.selectThisRow();
                                 root.controller.activateTreeRowByKey(root.key, "toggle");
+                            }
                         }
                     }
                 }
@@ -266,6 +269,7 @@ Rectangle {
                     stepSize: root.control ? root.control.step || 1 : 1
                     value: root.sliderValue
                     valueText: Math.round(root.sliderValue) + "%"
+                    sliderFocusPolicy: Qt.NoFocus
                     showIcon: false
                     iconName: root.sliderIconName()
                     iconColor: root.sliderNode && root.sliderNode.audio && root.sliderNode.audio.muted ? Config.styling.critical : Config.styling.text0
@@ -346,18 +350,10 @@ Rectangle {
     }
 
     function applySliderValue(value) {
-        if (!root.control || root.control.kind !== "slider")
+        if (!root.controller)
             return;
-        if (root.control.target === "brightness") {
-            Brightness.setPercent(value);
-            return;
-        }
-        if (root.control.target === "pipewire" && root.sliderNode && root.sliderNode.audio)
-            root.sliderNode.audio.volume = Math.max(0, Math.min((root.control.to || 100) / 100, value / 100));
-        if (root.control.target === "power-profile") {
-            PowerProfiles.profile = root.modeFromIndex(value);
-            return;
-        }
+        root.selectThisRow();
+        root.controller.actions.setControlValue(root.key, value);
     }
 
     function modeIndex(mode) {
@@ -423,6 +419,11 @@ Rectangle {
             return;
         root.treeView.selectionModel.setCurrentIndex(idx, ItemSelectionModel.SelectCurrent);
         if (root.controller) {
+            var parent = root.controller.findParentResultByKey(root.key);
+            var index = parent ? root.controller.results.indexOf(parent) : -1;
+            if (index < 0)
+                return;
+            root.controller.selectedIndex = index;
             root.controller.currentTreeView = root.treeView;
             root.controller.treeVisualRow = root.row;
             root.controller.currentTreeKey = root.key;
@@ -435,6 +436,10 @@ Rectangle {
             root.selectThisRow();
         }
         onDoubleTapped: {
+            var position = point.position;
+            if ((switchColumn.visible && switchColumn.contains(root.mapToItem(switchColumn, position)))
+                    || (sliderColumn.visible && sliderColumn.contains(root.mapToItem(sliderColumn, position))))
+                return;
             if (root.controller)
                 root.controller.activateTreeRowByKey(root.key, null);
         }
