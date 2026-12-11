@@ -4,8 +4,11 @@ import "../logic/ScopePolicy.js" as ScopePolicy
 import "../logic/DiscoveryLifecycle.js" as Discovery
 import "../logic/NestedPresentation.js" as Nested
 import "../delegates/RowText.js" as RowText
+import "../../animations" as Animations
 
 QtObject {
+    property Animations.TransitionListCoordinator transitions: Animations.TransitionListCoordinator {}
+
     function runAll() {
         var results = [];
         function check(name, value) { results.push({ name: name, passed: !!value }); }
@@ -101,6 +104,31 @@ QtObject {
         check("explicit-nested-browse-is-literal", explored.length===1 && explored[0].children.length===2);
         check("highlight-escaping-and-overlap", RowText.highlighted("<abc&",[{start:0,end:2},{start:1,end:3}],"blue")
             === '<font color="blue">&lt;ab</font>c&amp;');
+        // Exercise the real transition owner: resets must cancel pending
+        // entry callbacks and cleanup timers, including unusual stable keys.
+        transitions.resetModel();
+        transitions.rememberRecentlyRemoved("__proto__");
+        transitions.queueEntry("old");
+        check("transition-key-is-own-entry",
+            Object.keys(transitions._recentlyRemovedKeys).indexOf("__proto__") !== -1);
+        transitions.resetModel();
+        check("transition-reset-cancels-pending-entries",
+            Object.keys(transitions._pendingEntryKeys).length === 0);
+        check("transition-reset-stops-cleanup",
+            !transitions._removedKeyCleanupTimer.running
+            && Object.keys(transitions._recentlyRemovedKeys).length === 0);
+        transitions.applySnapshot([{key:"a"},{key:"b"}], {queryRevision:2, generation:2, reason:"hard-replace"});
+        const staleAccepted = transitions.applySnapshot([{key:"stale"}], {queryRevision:1, generation:1});
+        check("transition-stale-snapshot-preserves-current-model",
+            staleAccepted === false && transitions.model.count === 2
+            && transitions.model.get(0).key === "a");
+        transitions.model.setProperty(0, "rank", 1);
+        transitions.model.setProperty(1, "rank", 0);
+        transitions.recomputeTargets();
+        check("transition-target-order-follows-rank",
+            transitions.model.get(1).targetY === 0
+            && transitions.model.get(0).targetY === transitions.model.get(1).targetHeight);
+        transitions.resetModel();
         return { passed: results.every(function(r) { return r.passed; }), results: results };
     }
 }
