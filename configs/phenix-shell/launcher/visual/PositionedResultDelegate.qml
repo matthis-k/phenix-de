@@ -47,7 +47,12 @@ TransitionListRow {
         if ("result" in loaded)
             loaded.result = Qt.binding(function() { return root.currentResult(); });
         if ("resultIndex" in loaded)
-            loaded.resultIndex = Qt.binding(function() { return root.rank; });
+            loaded.resultIndex = Qt.binding(function() {
+                if (!root.controller || root.phase === "leaving") return -1;
+                return root.controller.results.findIndex(function(row) {
+                    return root.controller.rowKey(row) === root.controller.rowKey(root.result);
+                });
+            });
         if ("selected" in loaded)
             loaded.selected = Qt.binding(function() { return root.controller && root.controller.activeNodeKey === root.key; });
         if ("iconSize" in loaded)

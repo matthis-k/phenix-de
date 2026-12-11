@@ -192,6 +192,11 @@ Singleton {
             ? Object.assign({}, displayPolicy, { breadcrumbMode: "hidden" }) : displayPolicy;
         breadcrumbText = PresentationContext.visibleBreadcrumbText(ev, placement,
             !!(intentRow && intentRow.subjectSelected), contextPolicy);
+        presCtx = Object.assign({}, presCtx, {
+            showBreadcrumbs: !!breadcrumbText,
+            breadcrumbText: breadcrumbText,
+            showActionHint: PresentationContext.actionHintVisible(node, action, placement, displayPolicy, presCtx)
+        });
         var projectedIcon = intentRow ? intentRow.icon : node.icon;
         var projectedIconColor = intentRow ? intentRow.iconColor : node.iconColor || null;
         var projectedScore = shapedItem && shapedItem.sortScore !== undefined ? shapedItem.sortScore : ev.score;
@@ -221,7 +226,9 @@ Singleton {
             expanded: state.expandedNodeIds[slotNode.id] || slotNode.kind === "backend",
             breadcrumbs: breadcrumbs,
             breadcrumbText: breadcrumbText,
-            display: Object.assign({ breadcrumbText: breadcrumbText, showBreadcrumbs: !!breadcrumbText, showBackendBadge: presCtx.showBackendBadge, showActionHint: presCtx.showActionHint, density: presCtx.density }, displayPolicy),
+            display: Object.assign({}, displayPolicy, { breadcrumbText: breadcrumbText,
+                showBreadcrumbs: presCtx.showBreadcrumbs, showBackendBadge: presCtx.showBackendBadge,
+                showActionHint: presCtx.showActionHint, density: presCtx.density }),
             labelMatches: copyRanges(rangesForField(rowEv.evidence, "label", node.id)),
             subtitleMatches: copyRanges(rangesForField(rowEv.evidence, "subtitle", node.id)),
             semantics: semantics,

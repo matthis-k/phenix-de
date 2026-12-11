@@ -95,15 +95,8 @@ Rectangle {
     Animations.RevealBehavior on opacity {
     }
 
-    onCurrentChanged: {
-        if (root.current && root.controller) {
-            root.controller.currentTreeView = root.treeView;
-            root.controller.treeVisualRow = root.row;
-            root.controller.currentTreeKey = root.key;
-            root.controller.activeNodeKey = root.key;
-            root.controller.inputFocusRequested();
-        }
-    }
+    // TreeView.current is the projection of controller selection, not a
+    // second source of navigation state during layout or delegate reuse.
     color: "transparent"
     border.width: 0
 
@@ -443,23 +436,14 @@ Rectangle {
     }
 
     function selectThisRow() {
-        if (!root.treeView || !root.treeView.selectionModel || root.row < 0 || root.row >= root.treeView.rows)
-            return;
-        var idx = root.treeView.index(root.row, 0);
-        if (!idx.valid)
-            return;
-        root.treeView.selectionModel.setCurrentIndex(idx, ItemSelectionModel.SelectCurrent);
-        if (root.controller) {
-            var parent = root.controller.findParentResultByKey(root.key);
-            var index = parent ? root.controller.results.indexOf(parent) : -1;
-            if (index < 0)
-                return;
-            root.controller.selectedIndex = index;
-            root.controller.currentTreeView = root.treeView;
-            root.controller.treeVisualRow = root.row;
-            root.controller.currentTreeKey = root.key;
-            root.controller.activeNodeKey = root.key;
-        }
+        if (!root.controller || !root.key) return false;
+        var target = root.controller.navigationTargets().find(function(t) {
+            return t.isTreeChild && t.key === root.key;
+        });
+        if (!target) return false;
+        root.controller.applyNavigationTarget(target);
+        root.controller.inputFocusRequested();
+        return true;
     }
 
     TapHandler {
@@ -471,7 +455,7 @@ Rectangle {
             if ((switchColumn.visible && switchColumn.contains(root.mapToItem(switchColumn, position)))
                     || (sliderColumn.visible && sliderColumn.contains(root.mapToItem(sliderColumn, position))))
                 return;
-            if (root.controller)
+            if (root.controller && root.selectThisRow())
                 root.controller.activateTreeRowByKey(root.key, null);
         }
     }

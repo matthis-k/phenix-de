@@ -404,6 +404,13 @@ class Replay:
         self.capture("policy-03-secondary", self.policy_search("aurora private")["query"])
         ambiguous = self.policy_search("Aurora Browser New")
         self.capture("policy-03c-ambiguous-children", ambiguous["query"])
+        # A context-only parent must not become the selected executable row
+        # while its TreeView is being created/reordered.
+        selectable = [r for r in ambiguous["rows"] if r.get("selectable")]
+        self.check("policy:ambiguous-selectable-child", bool(selectable))
+        self.check("policy:ambiguous-selection-is-executable-child",
+                   any(r["key"] == ambiguous["selectedKey"] and r.get("actionPayload")
+                       for r in selectable))
         self.check("policy:ambiguous-child-group", any(
             row["title"] == "Aurora Browser" and row["placement"] == "nested-group"
             and not row.get("actionPayload") for row in ambiguous["rows"]))

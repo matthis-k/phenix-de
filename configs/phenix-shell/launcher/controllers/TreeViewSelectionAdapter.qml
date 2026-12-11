@@ -20,23 +20,29 @@ QtObject {
     function registerTreeView(index, treeView) {
         if (index < 0 || !treeView) return;
         tracer.debug("registerTreeView", function() { return { index: index, rows: treeView.rows, currentKey: currentTreeKey }; });
-        resultTreeViews[index] = treeView;
+        var row = root.controller && root.controller.results[index];
+        if (!row) return;
+        var key = root.controller.rowKey(row);
+        resultTreeViews[key] = treeView;
         if (index === (root.controller ? root.controller.selectedIndex : -1) && currentTreeKey)
             root.syncSelection(index, currentTreeKey);
     }
 
     function resolveTreeViewAtIndex(index) {
-        if (resultTreeViews[index]) {
-            tracer.debug("resolveTreeView", function() { return { index: index, cache: "hit", rows: resultTreeViews[index].rows }; });
-            return resultTreeViews[index];
+        var row = root.controller && root.controller.results[index];
+        var key = row ? root.controller.rowKey(row) : "";
+        if (!key) return null;
+        if (resultTreeViews[key]) {
+            tracer.debug("resolveTreeView", function() { return { index: index, key: key, cache: "hit", rows: resultTreeViews[key].rows }; });
+            return resultTreeViews[key];
         }
         if (!resultView || index < 0) {
             tracer.debug("resolveTreeView", function() { return { index: index, cache: "miss", resultView: !!resultView }; });
             return null;
         }
-        var loader = resultView.itemAt(index);
+        var loader = typeof resultView.itemAtIndex === "function" ? resultView.itemAtIndex(index) : null;
         if (loader && loader.item && loader.item.treeView) {
-            resultTreeViews[index] = loader.item.treeView;
+            resultTreeViews[key] = loader.item.treeView;
             tracer.debug("resolveTreeView", function() { return { index: index, cache: "resolved", rows: loader.item.treeView.rows }; });
             return loader.item.treeView;
         }
@@ -80,37 +86,20 @@ QtObject {
 
     function enterTree(result, treeView) {
         if (!result || !treeView || treeView.rows <= 0) return false;
-        currentTreeView = treeView;
-        treeVisualRow = 0;
-        var idx = treeView.index(0, 0);
-        if (!idx.valid)
-            return false;
-        treeView.selectionModel.setCurrentIndex(idx, ItemSelectionModel.SelectCurrent);
+        var parentIndex = root.controller ? root.controller.results.indexOf(result) : -1;
+        if (parentIndex < 0) return false;
+        var target = root.controller.navigationTargets().find(function(t) {
+            return t.isTreeChild && t.parentIndex === parentIndex;
+        });
+        if (!target) return false;
+        root.registerTreeView(parentIndex, treeView);
+        root.controller.applyNavigationTarget(target);
         return true;
     }
 
     function moveInTree(delta) {
-        if (!currentTreeView) return false;
-        var newRow = treeVisualRow + delta;
-        if (newRow < 0) {
-            root.clear();
-            return false;
-        }
-        if (newRow >= currentTreeView.rows) {
-            root.clear();
-            if (root.controller && root.controller.results && root.controller.results.length > 0)
-                root.controller.selectedIndex = (root.controller.selectedIndex + 1) % root.controller.results.length;
-            if (root.controller)
-                root.controller.selectedActionIndex = 0;
-            return false;
-        }
-        treeVisualRow = newRow;
-        var idx = currentTreeView.index(newRow, 0);
-        if (!idx.valid) {
-            root.clear();
-            return false;
-        }
-        currentTreeView.selectionModel.setCurrentIndex(idx, ItemSelectionModel.SelectCurrent);
+        if (!root.controller) return false;
+        root.controller.navigation.moveSelection(delta);
         return true;
     }
 

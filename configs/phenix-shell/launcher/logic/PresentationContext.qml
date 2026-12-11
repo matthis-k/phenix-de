@@ -53,6 +53,14 @@ Singleton {
         return dedupeAdjacent(chain.filter(Boolean)).join(" > ");
     }
 
+    function actionHintVisible(node, action, placement, policy, context) {
+        if (!action || (context && !context.showActionHint) || policy && policy.showActionHint === false)
+            return false;
+        // Generic app-launch text duplicates the meaning of the app row.
+        return !(node && node.backendId === "desktop" &&
+            String(action.label || "").toLowerCase() === "run" && !node.dangerous);
+    }
+
     function emptyContext() {
         return {
             placement: "standalone",

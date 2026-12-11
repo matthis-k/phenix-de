@@ -51,7 +51,7 @@ Rectangle {
     readonly property string visibleBreadcrumb: result.breadcrumbText === undefined
         ? (result.breadcrumbs || result.path || []).join(" > ") : result.breadcrumbText
     readonly property bool effectiveActionHint: showActionHint && (!result.display || result.display.showActionHint !== false)
-        && !!defaultAction && !(result.source === "desktop" && String(defaultAction.label || "").toLowerCase() === "run")
+        && !!defaultAction
     readonly property int childCount: (result.children || []).length
     readonly property bool hasTreeChildren: childCount > 0
     readonly property bool confirming: controller && result.id ? controller.pendingConfirmId === result.id : false
