@@ -27,7 +27,7 @@ QtObject {
     property var lastChangeSet: SnapshotDiff.empty()
     property var lastChangeSummary: lastChangeSet.summary
     property var _snapshotRows: []
-    property var _recentlyRemovedKeys: ({})
+    property var _recentlyRemovedKeys: Object.create(null)
     property bool hasActiveItems: false
     property var _pendingEntryKeys: Object.create(null)
     property bool _entryFlushQueued: false
@@ -66,7 +66,6 @@ QtObject {
     signal snapshotApplied()
 
     function applySnapshot(items, context) {
-        const rows = normaliseItems(items || []);
         const ctx = context || {};
 
         const nextRevision = numberOr(ctx.queryRevision, -1);
@@ -82,6 +81,7 @@ QtObject {
             return false;
         }
 
+        const rows = normaliseItems(items || []);
         const changes = root.changeSetFor(rows, ctx.changeSet);
 
         root.snapshotSerial += 1;
@@ -192,13 +192,15 @@ QtObject {
         return false;
     }
 
-    function hardReplace(rows) {
-        cancelPendingEntries();
-        root._removedKeyCleanupTimer.stop();
+    function cancelTransitions() {
         cancelPendingEntries();
         root._removedKeyCleanupTimer.stop();
         root._leavingRemovalTimer.stop();
         root._settleTimer.stop();
+    }
+
+    function hardReplace(rows) {
+        cancelTransitions();
         visualModel.clear();
         root._recentlyRemovedKeys = Object.create(null);
 
@@ -455,23 +457,21 @@ QtObject {
     }
 
     function recomputeTargets() {
-        const liveIndices = [];
+        const liveRows = [];
         for (let i = 0; i < visualModel.count; i += 1) {
-            if (visualModel.get(i).phase !== "leaving")
-                liveIndices.push(i);
+            const item = visualModel.get(i);
+            if (item.phase !== "leaving")
+                liveRows.push({ index: i, rank: item.rank, key: String(item.key) });
         }
 
-        liveIndices.sort(function(a, b) {
-            const ia = visualModel.get(a);
-            const ib = visualModel.get(b);
-            if (ia.rank !== ib.rank)
-                return ia.rank - ib.rank;
-            return String(ia.key).localeCompare(String(ib.key));
+        // Sort scalar snapshots, not live ListModel wrappers on every comparison.
+        liveRows.sort(function(a, b) {
+            return a.rank !== b.rank ? a.rank - b.rank : a.key.localeCompare(b.key);
         });
 
         let y = 0;
-        for (let order = 0; order < liveIndices.length; order += 1) {
-            const idx = liveIndices[order];
+        for (let order = 0; order < liveRows.length; order += 1) {
+            const idx = liveRows[order].index;
             const item = visualModel.get(idx);
             const h = positiveOr(item.measuredHeight, item.targetHeight || root.estimatedRowHeight);
 
@@ -532,7 +532,7 @@ QtObject {
         if (!key || root._recentlyRemovedKeys[key] === undefined)
             return;
 
-        const next = Object.assign({}, root._recentlyRemovedKeys);
+        const next = Object.assign(Object.create(null), root._recentlyRemovedKeys);
         delete next[key];
         root._recentlyRemovedKeys = next;
     }
@@ -541,7 +541,7 @@ QtObject {
         if (!key)
             return;
 
-        const next = Object.assign({}, root._recentlyRemovedKeys);
+        const next = Object.assign(Object.create(null), root._recentlyRemovedKeys);
         next[key] = Date.now();
         root._recentlyRemovedKeys = next;
         root._removedKeyCleanupTimer.restart();
@@ -549,7 +549,7 @@ QtObject {
 
     function pruneRecentlyRemovedKeys() {
         const now = Date.now();
-        const next = ({});
+        const next = Object.create(null);
 
         for (const key in root._recentlyRemovedKeys) {
             if (now - root._recentlyRemovedKeys[key] <= root.recentlyRemovedTtl)
@@ -712,7 +712,7 @@ QtObject {
     function resetTransientState() {
         root._lastInputText = "";
         root._lastContextKey = "";
-        root._recentlyRemovedKeys = ({});
+        root._recentlyRemovedKeys = Object.create(null);
         root._lastSnapshotTime = null;
         root.animationMode = TransitionPolicy.Mode.None;
         root.snapshotQuery = "";
@@ -722,8 +722,7 @@ QtObject {
     }
 
     function resetModel() {
-        root._leavingRemovalTimer.stop();
-        root._settleTimer.stop();
+        cancelTransitions();
         visualModel.clear();
         root._snapshotRows = [];
         root.lastChangeSet = SnapshotDiff.empty();
