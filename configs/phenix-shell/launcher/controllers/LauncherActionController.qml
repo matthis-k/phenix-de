@@ -36,9 +36,9 @@ Item {
 
     LauncherControlPort {
         id: controlPort
-        brightness: Brightness
-        audio: AudioService
-        power: PowerService
+        brightness: root.controller && root.controller.fixtureEnvironment ? root.controller.fixtureEnvironment.brightnessPort : Brightness
+        audio: root.controller && root.controller.fixtureEnvironment ? root.controller.fixtureEnvironment.audioPort : AudioService
+        power: root.controller && root.controller.fixtureEnvironment ? root.controller.fixtureEnvironment.powerPort : PowerService
     }
 
     LauncherServiceCommands {
@@ -56,7 +56,7 @@ Item {
     CommandExecutor {
         id: commandExecutor
         runtime: runtimePort
-        controlPort: root.controller && root.controller.fixtureEnvironment || controlPort
+        controlPort: controlPort
         serviceCommands: root.controller && root.controller.fixtureEnvironment || serviceCommands
         legacyIntentExecutor: legacyIntentExecutor
     }

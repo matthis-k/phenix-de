@@ -1,0 +1,26 @@
+//@ pragma UseQApplication
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "launcher" as Launcher
+import "launcher/tests" as Tests
+
+ShellRoot {
+    // This entrypoint is copied over shell.qml in a private temporary config.
+    // It does not start the production ShellState or expose global IPC targets.
+    property Tests.LauncherFixtureEnvironment fixtures: Tests.LauncherFixtureEnvironment {}
+    property Launcher.Launcher launcher: Launcher.Launcher {
+        screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+        fixtureEnvironment: fixtures
+    }
+
+    IpcHandler {
+        target: "visualReplay"
+        function interact(payload: string): string {
+            return launcher.interactJson(payload);
+        }
+        function fixtureState(): string {
+            return JSON.stringify({ values: fixtures.values, effectCount: fixtures.effectCount });
+        }
+    }
+}
