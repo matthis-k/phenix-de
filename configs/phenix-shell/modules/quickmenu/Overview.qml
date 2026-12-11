@@ -3,6 +3,7 @@ import QtQuick.Layouts
 
 import qs.services
 import qs.components
+import "../../components/MetricPresentation.js" as Metrics
 
 DashboardPage {
     id: root
@@ -64,31 +65,6 @@ DashboardPage {
         if (VpnService.connected)
             return VpnService.location || qsTr("Connected");
         return qsTr("Disconnected");
-    }
-
-    function percentColor(percent, normalColor, warningThreshold, criticalThreshold) {
-        const value = Number(percent || 0);
-        const warning = Number(warningThreshold !== undefined ? warningThreshold : 75);
-        const critical = Number(criticalThreshold !== undefined ? criticalThreshold : 90);
-        if (value >= critical)
-            return Config.styling.critical;
-        if (value >= warning)
-            return Config.styling.warning;
-        return normalColor;
-    }
-
-    function observationColor(observation, normalColor) {
-        switch (observation.severity) {
-        case DashboardObservation.Critical:
-            return Config.styling.critical;
-        case DashboardObservation.Warning:
-            return Config.styling.warning;
-        case DashboardObservation.Notice:
-            return Config.styling.primaryAccent;
-        case DashboardObservation.Normal:
-        default:
-            return normalColor;
-        }
     }
 
     NavigableSectionHeader {
@@ -272,7 +248,7 @@ DashboardPage {
         title: qsTr("System health")
         subtitle: qsTr("CPU, memory, and storage")
         iconName: "utilities-system-monitor-symbolic"
-        iconColor: root.observationColor(cpuObservation, Config.colors.blue)
+        iconColor: Metrics.color(cpuObservation.severity, Config.colors.blue, Config.styling)
         titleColor: iconColor
         screenState: root.screenState
         targetTab: "stats"
@@ -290,7 +266,7 @@ DashboardPage {
                 label: qsTr("RAM")
                 iconName: "computer-symbolic"
                 percent: Stats.memoryPercent
-                accentColor: root.percentColor(Stats.memoryPercent, Config.colors.blue, 85, 90)
+                accentColor: Metrics.percentColor(Stats.memoryPercent, Config.colors.blue, 85, 90, Config.styling)
                 emphasized: Stats.memoryPercent >= memoryObservation.warningThreshold
             }
 
@@ -300,7 +276,7 @@ DashboardPage {
                 label: qsTr("CPU")
                 iconName: "utilities-system-monitor-symbolic"
                 percent: Stats.cpuPercent
-                accentColor: root.percentColor(Stats.cpuPercent, Config.colors.blue, 75, 90)
+                accentColor: Metrics.percentColor(Stats.cpuPercent, Config.colors.blue, 75, 90, Config.styling)
                 emphasized: cpuObservation.promoted
             }
 
@@ -310,7 +286,7 @@ DashboardPage {
                 label: qsTr("Storage")
                 iconName: "drive-harddisk-symbolic"
                 percent: Stats.rootDiskPercent
-                accentColor: root.percentColor(Stats.rootDiskPercent, Config.colors.peach, 75, 90)
+                accentColor: Metrics.percentColor(Stats.rootDiskPercent, Config.colors.peach, 75, 90, Config.styling)
                 emphasized: Stats.rootDiskPercent >= storageObservation.warningThreshold
             }
         }

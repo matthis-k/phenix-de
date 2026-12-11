@@ -11,6 +11,7 @@ import "TakeoverEngine.qml"
 import "IntentProjection.qml"
 import "DecisionTrace.qml"
 import "DecisionDecider.qml"
+import "NestedPresentation.js" as NestedPresentation
 
 Singleton {
     id: root
@@ -499,20 +500,10 @@ Singleton {
         }
     }
 
-    function buildChildTree(ev, currentDepth, maxDepth, includeAllChildren) {
-        if (maxDepth <= 0 || !ev.children) return [];
-        return buildChildRows(ev.children, currentDepth, maxDepth, includeAllChildren);
-    }
-
-    function buildChildRows(children, currentDepth, maxDepth, includeAllChildren) {
-        if (maxDepth <= 0 || !children) return [];
-        var filtered = children.filter(function(c) {
-            return c.allowed && c.node.kind !== "backend" && (includeAllChildren || c.visible || c.score >= 0.02);
-        });
-        return filtered.map(function(child) {
-            var grandChildren = buildChildTree(child, currentDepth + 1, maxDepth - 1, includeAllChildren);
-            return { ev: child, depth: currentDepth + 1, children: grandChildren };
-        });
+    function planNestedChildren(children, depth, maxDepth, includeAllChildren, ctx) {
+        return NestedPresentation.plan(children, depth, maxDepth, !!includeAllChildren, false,
+            child => decidePlacement(child,ctx),
+            (child,decision) => DecisionTrace.placement(child,ctx,decision));
     }
 
     function toDebug(shapedResult) {

@@ -2,6 +2,8 @@ import QtQml
 import "../logic/" as Logic
 import "../logic/ScopePolicy.js" as ScopePolicy
 import "../logic/DiscoveryLifecycle.js" as Discovery
+import "../logic/NestedPresentation.js" as Nested
+import "../delegates/RowText.js" as RowText
 
 QtObject {
     function runAll() {
@@ -84,6 +86,21 @@ QtObject {
         var customNode = {id:"owner",evaluationProfile:{profile:{continuation:["custom-scope"]}}};
         check("custom-scope-policy-overrides-continuation", Logic.ScopeContinuation.resolve(customNode,
             customQuery,{passed:[],consumed:[{}]},customContext,false).childSelection === "none");
+        const leafA = {node:{id:"leafA",kind:"item"},allowed:true,visible:true,score:1,children:[]};
+        const leafB = {node:{id:"leafB",kind:"item"},allowed:true,visible:true,score:0.7,children:[]};
+        const intermediate = {node:{id:"intermediate",kind:"item"},allowed:true,visible:true,score:1,
+            children:[leafA,leafB]};
+        const selectA = () => ({mode:"flatten-children",showParent:false,children:[leafA]});
+        const promoted = Nested.plan([intermediate],0,3,false,false,selectA);
+        check("nested-takeover-promotes-at-same-depth", promoted.length===1 && promoted[0].ev===leafA && promoted[0].depth===1);
+        const retained = Nested.plan([intermediate],0,3,false,false,() => ({mode:"nested-group",showParent:true,
+            suppressParentActions:true,children:[leafA]}));
+        check("nested-group-authoritative-suppression", retained.length===1 && retained[0].options.suppressParentActions
+            && retained[0].children.length===1 && retained[0].children[0].ev===leafA);
+        const explored = Nested.plan([intermediate],0,3,true,false,selectA);
+        check("explicit-nested-browse-is-literal", explored.length===1 && explored[0].children.length===2);
+        check("highlight-escaping-and-overlap", RowText.highlighted("<abc&",[{start:0,end:2},{start:1,end:3}],"blue")
+            === '<font color="blue">&lt;ab</font>c&amp;');
         return { passed: results.every(function(r) { return r.passed; }), results: results };
     }
 }

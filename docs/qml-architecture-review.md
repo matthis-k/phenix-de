@@ -43,3 +43,13 @@ Official heuristic linter, pinned revision 6b14b705c2cda548cf7d40d0473320ffea5bb
 - Dashboard page wiring now uses declarative bindings in component definitions instead of reflective post-load assignment; preserve existing tab lifetimes for now (no arbitrary state loss from unloading pages).
 - Shared ButtonLabel removes identical label layout from ordinary/confirmation buttons. Audio command process creation uses a typed Component rather than runtime QML text. Notification image source is lazy and decode size bounded. Unused compatibility-effects import removed from Hyprland preview; Icon's actual ColorOverlay is intentionally retained until replacement has both GPU and software-rendering evidence.
 - Next highest-risk area: derive result and tree row presentations from one typed row model, remove service-specific logic from delegates and simplify the large evaluation/representation pipeline. The wide lint report is a triage queue, not full manual review; live dashboard and audio commands need integration coverage beyond launcher fixtures.
+
+## Cross-shell pass (after 62208f3)
+
+- Root and tree delegates share LauncherControlObservation and RowText; service reads are separated from layout and action dispatch. Keep provider icon semantics explicit. Invalid range handling and nested ownership have synthetic invariants.
+- Nested presentation is now planned in shaping, not invented by Engine's row conversion. Literal exploration remains literal; nested refinement uses the same placement policies as root collection, with a bounded structural depth.
+- Dashboard severity and section ranking share MetricPresentation; the bar uses the same thresholds algorithm (preserving its existing domain thresholds). SystemStats metric grid, header metric and table row are standalone components; two new workbench stories exercise the latter.
+- Animation entry updates are queued once per event turn rather than once per row; reset/hard replacement cancels pending entries and timers, and old rank is captured before mutation. Native replay is the regression check; no claimed frame-time improvement until benchmarked.
+- Toggle progress is a derived binding with an animation, not an imperative duplicate of checked state.
+
+Manual review remains incomplete: graph rendering, dashboard service integrations, broad launcher action ownership, and all dynamic DTO boundaries still need deeper inspection. Changes must be verified by native CI before revising scores.

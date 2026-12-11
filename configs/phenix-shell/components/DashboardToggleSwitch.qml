@@ -18,16 +18,6 @@ Switch {
     padding: 0
     text: ""
 
-    function syncProgress() {
-        switchProgress = checked ? 1 : 0;
-    }
-
-    onCheckedChanged: syncProgress()
-
-    Component.onCompleted: {
-        syncProgress();
-    }
-
     Animations.SettledShiftBehavior on switchProgress {
     }
 

@@ -2,8 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import Quickshell
-import Quickshell.Services.Pipewire
-import Quickshell.Services.UPower
+import "RowText.js" as RowText
 import Qt.labs.qmlmodels
 import qs.animations as Animations
 import qs.components
@@ -27,20 +26,21 @@ Rectangle {
     readonly property int switchActionButtonWidth: 40
     property int treeRowHeight: 44
     property string treeStructureSignature: ""
-    readonly property bool hasSlider: !!result.control && result.control.kind === "slider"
-    readonly property var sliderNode: sliderNodeFor(result.control)
-    readonly property real sliderValue: sliderValueFor(result.control, sliderNode)
-    readonly property bool liveSwitchState: switchStateFor(result.control, sliderNode)
-    property string liveIcon: root.result.icon || "application-x-executable"
-    property var liveIconColor: root.result.iconColor || undefined
-    readonly property bool isPowerProfileControl: !!root.result.control && root.result.control.target === "power-profile"
-    readonly property string effectiveIconName: root.isPowerProfileControl ? PowerService.profileIconName(PowerService.profile) : root.liveIcon
-    readonly property var effectiveIconColor: root.isPowerProfileControl ? PowerService.profileColor(PowerService.profile) : root.liveIconColor
-
-    function syncLiveValues() {
-        root.liveIcon = root.result?.icon || "application-x-executable";
-        root.liveIconColor = root.result?.iconColor || undefined;
+    LauncherControlObservation {
+        id: observation
+        control: root.result.control || null
+        fixtureEnvironment: root.controller ? root.controller.fixtureEnvironment : null
+        fallbackSwitchState: root.result.switchState === true
+        fallbackIconName: root.result.icon || "application-x-executable"
+        fallbackIconColor: root.result.iconColor || undefined
+        liveAudioIcon: false
     }
+
+    readonly property bool hasSlider: observation.hasSlider
+    readonly property real sliderValue: observation.sliderValue
+    readonly property bool liveSwitchState: observation.switchState
+    readonly property string effectiveIconName: observation.iconName
+    readonly property var effectiveIconColor: observation.iconColor
 
     readonly property var defaultAction: {
         var actions = result.actions || [];
@@ -94,7 +94,6 @@ Rectangle {
     }
 
     function refreshForResult() {
-        root.syncLiveValues();
         var nextKey = root.stableResultTreeKey(root.result);
         var sameTree = nextKey !== "" && nextKey === root.resultTreeKey;
         root.resultTreeKey = nextKey;
@@ -183,8 +182,8 @@ Rectangle {
 
                     Text {
                         text: root.result.kind === "calculator-result"
-                            ? root.buildCalculatorText(root.result.title)
-                            : root.buildHighlightedText(root.result.title || "", root.result.labelMatches)
+                            ? RowText.calculator(root.result.title, Config.colors.blue)
+                            : RowText.highlighted(root.result.title || "", root.result.labelMatches, Config.colors.blue)
                         color: Config.styling.text0
                         font.pixelSize: 15
                         font.bold: false
@@ -301,10 +300,10 @@ Rectangle {
                     stepSize: root.result.control ? root.result.control.step || 1 : 1
                     value: root.sliderValue
                     valueText: Math.round(root.sliderValue) + "%"
-                    iconName: root.sliderIconName()
-                    iconColor: root.sliderNode && root.sliderNode.audio && root.sliderNode.audio.muted ? Config.styling.critical : Config.styling.text0
-                    accentColor: root.sliderNode && root.sliderNode.audio && root.sliderNode.audio.muted ? Config.styling.critical : Config.colors.blue
-                    enabled: root.sliderEnabled()
+                    iconName: observation.volumeIcon
+                    iconColor: observation.sliderIconColor
+                    accentColor: observation.sliderAccentColor
+                    enabled: observation.sliderEnabled
                     Layout.fillWidth: true
                     onIconClicked: {
                         if (root.controller) {
@@ -652,63 +651,6 @@ Rectangle {
         return metrics;
     }
 
-    function sliderNodeFor(control) {
-        if (!control || (control.target !== "pipewire" && control.target !== "pipewire-mute"))
-            return null;
-        for (const node of Pipewire.nodes.values || []) {
-            if (String(node.id) === String(control.nodeId))
-                return node;
-        }
-        return null;
-    }
-
-    function switchStateFor(control, node) {
-        if (control && control.kind === "switch" && control.target === "pipewire-mute" && node && node.audio)
-            return node.audio.muted === true;
-        return root.result.switchState === true;
-    }
-
-    function sliderIconName() {
-        if (!root.sliderNode || !root.sliderNode.audio)
-            return "audio-volume-muted-symbolic";
-        if (root.sliderNode.audio.muted)
-            return "audio-volume-muted-symbolic";
-        var vol = root.sliderNode.audio.volume || 0;
-        if (vol <= 0.001)
-            return "audio-volume-muted-symbolic";
-        if (vol < 0.34)
-            return "audio-volume-low-symbolic";
-        if (vol < 0.67)
-            return "audio-volume-medium-symbolic";
-        return "audio-volume-high-symbolic";
-    }
-
-    function sliderValueFor(control, node) {
-        if (!control || control.kind !== "slider")
-            return 0;
-        if (root.controller && root.controller.fixtureEnvironment)
-            return root.controller.fixtureEnvironment.read(control);
-        if (control.target === "brightness")
-            return Brightness.percent;
-        if (control.target === "pipewire" && node && node.audio)
-            return Math.round((node.audio.volume || 0) * 100);
-        if (control.target === "power-profile")
-            return root.modeIndex(PowerProfiles.profile);
-        return control.value || 0;
-    }
-
-    function sliderEnabled() {
-        if (!root.result.control || root.result.control.kind !== "slider")
-            return false;
-        if (root.controller && root.controller.fixtureEnvironment)
-            return true;
-        if (root.result.control.target === "brightness")
-            return Brightness.available;
-        if (root.result.control.target === "power-profile")
-            return true;
-        return !!(root.sliderNode && root.sliderNode.audio);
-    }
-
     function applySliderValue(value) {
         if (!root.controller || !root.selectThisResult())
             return;
@@ -727,22 +669,6 @@ Rectangle {
         return true;
     }
 
-    function modeIndex(mode) {
-        switch (mode) {
-        case PowerProfile.PowerSaver: return 0;
-        case PowerProfile.Performance: return 2;
-        default: return 1;
-        }
-    }
-
-    function modeFromIndex(index) {
-        switch (Math.round(index)) {
-        case 0: return PowerProfile.PowerSaver;
-        case 2: return PowerProfile.Performance;
-        default: return PowerProfile.Balanced;
-        }
-    }
-
     function hasSwitchAction(row, actionId) {
         if (!row)
             return false;
@@ -758,52 +684,6 @@ Rectangle {
             if (actions[i].default) return actions[i];
         }
         return actions[0] || null;
-    }
-
-    function buildCalculatorText(title) {
-        function escapeHtml(s) {
-            return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        }
-        return "<font color=\"" + String(Config.colors.blue) + "\"><b>" + escapeHtml(title) + "</b></font>";
-    }
-
-    function buildHighlightedText(text, matches) {
-        if (!matches || matches.length === 0 || !text)
-            return text || "";
-        function escapeHtml(s) {
-            return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        }
-        var sorted = matches.slice().sort(function(a, b) { return a.start - b.start; });
-        var merged = [];
-        for (var i = 0; i < sorted.length; i++) {
-            var r = sorted[i];
-            if (r.start >= text.length) break;
-            if (r.end <= 0) continue;
-            if (!merged.length) {
-                merged.push({ start: Math.max(0, r.start), end: Math.min(text.length, r.end) });
-            } else {
-                var last = merged[merged.length - 1];
-                var s = Math.max(0, r.start);
-                var e = Math.min(text.length, r.end);
-                if (s <= last.end) {
-                    last.end = Math.max(last.end, e);
-                } else {
-                    merged.push({ start: s, end: e });
-                }
-            }
-        }
-        var result = "";
-        var pos = 0;
-        for (var i = 0; i < merged.length; i++) {
-            var r = merged[i];
-            if (r.start > pos)
-                result += escapeHtml(text.substring(pos, r.start));
-            result += "<font color=\"" + String(Config.colors.blue) + "\">" + escapeHtml(text.substring(r.start, r.end)) + "</font>";
-            pos = r.end;
-        }
-        if (pos < text.length)
-            result += escapeHtml(text.substring(pos));
-        return result;
     }
 
     function scoreColor(score) {
