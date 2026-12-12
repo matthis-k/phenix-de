@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
-          ref: ebb3d4201b5ab606ca4f92f7f24b0af1493cff27
+          ref: ca82272deab76dd0f5c30476bc6da4572fa71099
       - uses: cachix/install-nix-action@a49548c11d9846ad46ecc0115273879b045f001c
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
