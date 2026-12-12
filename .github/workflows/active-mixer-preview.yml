@@ -1,4 +1,4 @@
-name: Active sound mixer preview
+name: Audio, Ethernet and Bluetooth preview
 on:
   pull_request:
     branches: [main]
@@ -29,7 +29,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: phenix-active-mixer
+          name: phenix-populated-settings
           path: |
+            ${{ runner.temp }}/mixer/00-wifi-*.png
+            ${{ runner.temp }}/mixer/01-bluetooth-*.png
             ${{ runner.temp }}/mixer/*audio*.png
             ${{ runner.temp }}/mixer/quickshell.log
