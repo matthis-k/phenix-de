@@ -87,6 +87,28 @@ ShellRoot {
                 item = dashboard.contentItem;
                 size = Qt.size(1920, 1080);
                 name = ("0" + index) + "-" + root.tabs[index] + "-" + DashboardPresentation.mode + ".png";
+                if (root.tabs[index] === "wifi") {
+                    const master = root.named(item, "networkMasterToggle");
+                    const radio = root.named(item, "wifiRadioToggle");
+                    const scan = root.named(item, "wifiDiscoveryButton");
+                    if (!master || !radio || !scan) {
+                        console.error("Network needs separate networking, Wi-Fi and scan actions");
+                        Qt.exit(1);
+                        return;
+                    }
+                    console.log("NETWORK_PASS distinct Wi-Fi and networking controls");
+                }
+                if (root.tabs[index] === "audio" && AudioService.defaultSink) {
+                    const output = root.named(item, "audioOutputSection");
+                    const mute = output ? root.named(output, "audioDeviceMute") : null;
+                    if (!mute || !mute.enabled || mute.width < 40 || mute.height < 40
+                            || !mute.accessibleName.startsWith("Mute ")) {
+                        console.error("Default output needs an obvious, accessible mute action");
+                        Qt.exit(1);
+                        return;
+                    }
+                    console.log("AUDIO_PASS default output mute target and action name");
+                }
                 if (root.tabs[index] === "bluetooth") {
                     const scan = root.named(item, "bluetoothDiscoveryButton");
                     if (!scan || scan.enabled || scan.opacity >= 1) {
