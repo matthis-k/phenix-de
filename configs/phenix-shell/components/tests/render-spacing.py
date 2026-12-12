@@ -40,9 +40,9 @@ def add_preview_data(config, tmp):
         "nmcli": r"""#!/bin/sh
 case "$*" in
   networking) echo enabled;;
-  '-g WIFI-HW,WIFI radio') printf 'enabled:enabled\n';;
+  '-g WIFI-HW,WIFI radio') printf 'enabled:disabled\n';;
   '-g CONNECTIVITY general') echo full;;
-  '-g DEVICE,TYPE,STATE,IP4.ADDRESS device status') echo 'wlan0:wifi:connected:192.0.2.10';;
+  '-g DEVICE,TYPE,STATE,IP4.ADDRESS device status') printf 'enp3s0:ethernet:connected:192.0.2.42\nwlan0:wifi:unavailable:\n';;
   '-g ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY d wifi')
     cat <<'NETS'
 yes:87:5180:Studio:02\:00\:00\:00\:00\:01:WPA2
@@ -53,6 +53,9 @@ NETS
     ;;
   monitor) exec sleep 60;;
 esac
+""",
+        "ip": """#!/bin/sh
+echo '[{"ifname":"enp3s0","address":"02:00:00:00:00:42","mtu":1500,"operstate":"UP","addr_info":[{"family":"inet","local":"192.0.2.42","prefixlen":24},{"family":"inet6","local":"2001:db8::42","prefixlen":64}]}]'
 """,
         "brightnessctl": """#!/bin/sh
 case "$*" in
@@ -82,6 +85,31 @@ esac
         { id: 3, appName: "Backup", appIcon: "dialog-warning-symbolic", summary: "Backup failed",
           body: "The destination drive is full.", actions: [], urgency: NotificationUrgency.Critical }
     ]"""))
+    bluetooth = config / "services/BluetoothService.qml"
+    bluetooth.write_text(replace_once(bluetooth.read_text(), "    readonly property var adapter: Bluetooth.defaultAdapter",
+        """    readonly property var adapter: QtObject {
+        property bool enabled: true
+        property int state: BluetoothAdapterState.Enabled
+        property bool discovering: false
+        property string name: "Desktop Bluetooth"
+        property string adapterId: "hci0"
+        readonly property var devices: QtObject {
+            signal objectInsertedPost
+            signal objectRemovedPost
+            readonly property var values: [
+                { name: "Wireless Headphones", address: "02:00:00:00:00:11", icon: "audio-headphones-symbolic",
+                  state: BluetoothDeviceState.Connected, connected: true, paired: true, bonded: true,
+                  trusted: true, batteryAvailable: true, battery: 0.78 },
+                { name: "Travel Mouse", address: "02:00:00:00:00:12", icon: "input-mouse-symbolic",
+                  state: BluetoothDeviceState.Connected, connected: true, paired: true, bonded: true,
+                  trusted: true, batteryAvailable: true, battery: 0.62 },
+                { name: "Desk Keyboard", address: "02:00:00:00:00:13", icon: "input-keyboard-symbolic",
+                  state: BluetoothDeviceState.Disconnected, connected: false, paired: true, trusted: true },
+                { name: "Pocket Speaker", address: "02:00:00:00:00:14", icon: "audio-speakers-symbolic",
+                  state: BluetoothDeviceState.Disconnected, connected: false, paired: false }
+            ]
+        }
+    }"""))
     return bin_dir
 
 def add_preview_audio(config):
