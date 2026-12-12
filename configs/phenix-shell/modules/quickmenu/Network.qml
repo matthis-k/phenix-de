@@ -53,12 +53,21 @@ DashboardPage {
 
     Component {
         id: networkingToggle
-        DashboardToggleSwitch {
-            objectName: "networkMasterToggle"
-            Accessible.name: qsTr("Networking")
-            accentColor: root.accentColor
-            checked: NetworkService.networkingEnabled
-            onToggled: NetworkService.setNetworkingEnabled(checked)
+        SemanticRow {
+            gapOverride: Config.spacing.textPair
+            Text {
+                text: qsTr("Networking")
+                color: Config.styling.text1
+                font.pixelSize: 12
+                Layout.alignment: Qt.AlignVCenter
+            }
+            DashboardToggleSwitch {
+                objectName: "networkMasterToggle"
+                Accessible.name: qsTr("Networking")
+                accentColor: root.accentColor
+                checked: NetworkService.networkingEnabled
+                onToggled: NetworkService.setNetworkingEnabled(checked)
+            }
         }
     }
 

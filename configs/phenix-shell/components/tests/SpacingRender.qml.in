@@ -1,5 +1,6 @@
 //@ pragma UseQApplication
 import QtQuick
+import QtTest
 import Quickshell
 import Quickshell.Services.Notifications
 import qs.services
@@ -41,6 +42,8 @@ ShellRoot {
         }
         return null;
     }
+
+    TestEvent { id: input }
 
     QtObject {
         id: state
@@ -107,7 +110,20 @@ ShellRoot {
                         Qt.exit(1);
                         return;
                     }
-                    console.log("AUDIO_PASS default output mute target and action name");
+                    const percent = AudioService.outputVolume;
+                    input.mouseClick(mute, mute.width / 2, mute.height / 2, Qt.LeftButton, Qt.NoModifier, 5);
+                    if (!AudioService.outputMuted || AudioService.outputVolume !== percent || !mute.accessibleName.startsWith("Unmute ")) {
+                        console.error("Muting should preserve the level and offer Unmute");
+                        Qt.exit(1);
+                        return;
+                    }
+                    input.mouseClick(mute, mute.width / 2, mute.height / 2, Qt.LeftButton, Qt.NoModifier, 5);
+                    if (AudioService.outputMuted) {
+                        console.error("Could not unmute the default output");
+                        Qt.exit(1);
+                        return;
+                    }
+                    console.log("AUDIO_PASS 40 px output control toggles mute and preserves the volume");
                 }
                 if (root.tabs[index] === "bluetooth") {
                     const scan = root.named(item, "bluetoothDiscoveryButton");
