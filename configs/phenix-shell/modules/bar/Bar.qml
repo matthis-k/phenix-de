@@ -55,7 +55,6 @@ Rectangle {
         width: root.rightExpanded ? root.screenState.dashboardWidth : implicitWidth
         requestedStyle: Config.bar.statusIndicatorStyle
         shapeRadius: Config.styling.shapeRadius
-        density: Config.spacing.density
         unit: Config.spacing.unit
         color: Config.styling.bg3
         clip: true

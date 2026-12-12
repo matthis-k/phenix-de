@@ -27,8 +27,8 @@ in
       ];
       default = "underline";
       description = ''
-        Status strip active indicator. Auto uses the terminal tab with square
-        theme corners, then the active cell in compact density, otherwise underline.
+        Status strip active indicator. Auto uses the terminal tab at 0–4 logical
+        pixels of theme rounding, otherwise the underline. Density has no effect.
       '';
     };
   };

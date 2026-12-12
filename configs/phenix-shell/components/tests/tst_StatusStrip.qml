@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtTest
 import "../../modules/bar" as Bar
+import "../StyleSelection.js" as Styles
 
 Item {
     width: 440
@@ -62,7 +63,6 @@ Item {
             strip.width = 259;
             strip.requestedStyle = "underline";
             strip.shapeRadius = 12;
-            strip.density = "standard";
             openIndex = -1;
             hoverIndex = -1;
             hasBattery = true;
@@ -70,23 +70,34 @@ Item {
 
         function test_auto_data() {
             return [
-                {tag: "square precedence", radius: 0, density: "compact", expected: "terminal"},
-                {tag: "compact", radius: 12, density: "compact", expected: "cell"},
-                {tag: "standard", radius: 12, density: "standard", expected: "underline"},
-                {tag: "roomy", radius: 8, density: "roomy", expected: "underline"}
+                {tag: "square", radius: 0, expected: "terminal"},
+                {tag: "slightly rounded", radius: 4, expected: "terminal"},
+                {tag: "rounded", radius: 8, expected: "underline"},
+                {tag: "more rounded", radius: 12, expected: "underline"}
             ];
         }
 
         function test_auto(data) {
             strip.requestedStyle = "auto";
             strip.shapeRadius = data.radius;
-            strip.density = data.density;
             compare(strip.effectiveStyle, data.expected);
+        }
+
+        function test_autoFollowsThemeChanges() {
+            strip.requestedStyle = "auto";
+            compare(strip.effectiveStyle, "underline");
+            strip.shapeRadius = 4;
+            compare(strip.effectiveStyle, "terminal");
+            strip.shapeRadius = 8;
+            compare(strip.effectiveStyle, "underline");
+        }
+
+        function test_ruleIsScopedToStatusIndicator() {
+            compare(Styles.resolve("sidebar.slider", "auto", { radius: 0, unit: 4 }), null);
         }
 
         function test_explicitStyleBeatsAutoAndUnknownFallsBack() {
             strip.shapeRadius = 0;
-            strip.density = "compact";
             compare(strip.effectiveStyle, "underline");
             strip.requestedStyle = "cell";
             compare(strip.effectiveStyle, "cell");

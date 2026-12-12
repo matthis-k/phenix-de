@@ -98,7 +98,9 @@ Set `phenix.de.shell.statusIndicatorStyle` in Home Manager:
 | `"underline"` (default) | Short inset underline below the glyph |
 | `"cell"` | Stronger cell fill, no line |
 | `"terminal"` | Thin inset top line, square strip ends |
-| `"auto"` | Terminal at radius zero; otherwise cell in compact density; otherwise underline |
+| `"auto"` | Terminal at 0–4 px of rounding; underline at 8 px and above |
+
+Density never changes this choice. Cell is available only when selected explicitly.
 
 For a one-off standalone shell launch, set `PHENIX_STATUS_INDICATOR_STYLE`.
 Hover is always a neutral fill, focus is an inset outline, and status colors
@@ -108,7 +110,7 @@ still report the underlying service, not which panel is open.
 
 Keep geometry tokens such as spacing, radius and height as parameters. Use a
 separate visual template when the structure changes (for example, a segmented
-slider track versus a continuous rail). The selection can live in one place,
+slider track versus a continuous rail). `StyleSelection.js` keeps selection rules keyed by surface and control,
 while the native Qt Quick control still owns input, value and accessibility.
 The status strip does not need three copies of the bar: only its open-state
 decoration changes.

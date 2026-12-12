@@ -1,28 +1,17 @@
 import QtQuick
 import QtQuick.Layouts
+import "../../components/StyleSelection.js" as Styles
 
 Rectangle {
     id: root
 
     default property alias cells: row.data
     property string requestedStyle: "underline"
-    property string density: "standard"
     property int shapeRadius: 0
     property int unit: 4
 
-    readonly property string effectiveStyle: {
-        switch (requestedStyle) {
-        case "auto":
-            if (shapeRadius === 0)
-                return "terminal";
-            return density === "compact" ? "cell" : "underline";
-        case "cell":
-        case "terminal":
-            return requestedStyle;
-        default:
-            return "underline";
-        }
-    }
+    readonly property string effectiveStyle: Styles.resolve(
+        "status.indicator", requestedStyle, { radius: shapeRadius, unit: unit })
 
     implicitWidth: row.implicitWidth
     implicitHeight: row.implicitHeight
