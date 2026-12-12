@@ -1,0 +1,49 @@
+name: Connected network row review
+on:
+  pull_request:
+    branches: [fix/connected-network-row-corners]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: 39d0e8f2660594f3812a195eb23fd42b15eb40eb
+          path: candidate
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: c42fae718a453b1180db1d9035a88905ad7c9d96
+          path: baseline
+      - uses: cachix/install-nix-action@a49548c11d9846ad46ecc0115273879b045f001c
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            max-jobs = auto
+      - name: Render the actual QML before and after with identical fixtures
+        run: |
+          cd candidate
+          qs="$(nix build --no-link --print-out-paths .#quickshell)/bin/quickshell"
+          theme="$(nix build --no-link --print-out-paths --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.${builtins.currentSystem}.papirus-icon-theme')"
+          export QS_ICON_THEME=Papirus-Dark
+          export XDG_DATA_DIRS="$theme/share:/usr/local/share:/usr/share"
+          cd ..
+          for variant in baseline candidate; do
+            out="$RUNNER_TEMP/tab-review/$variant"
+            render="$variant/configs/phenix-shell/components/tests/render-spacing.py"
+            if ! dbus-run-session -- python3 "$render" "$out" --audio-fixture --quickshell "$qs" --icon-root "$theme/share/icons"; then
+              cat "$out/quickshell.log" || true
+              exit 1
+            fi
+            cat "$out/quickshell.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: connected-network-row-review
+          path: ${{ runner.temp }}/tab-review/
+          if-no-files-found: warn
