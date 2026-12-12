@@ -1,0 +1,35 @@
+name: Shared status accent replay
+on:
+  pull_request:
+    branches: [fix/shared-status-accents]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: ebb3d4201b5ab606ca4f92f7f24b0af1493cff27
+      - uses: cachix/install-nix-action@a49548c11d9846ad46ecc0115273879b045f001c
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            max-jobs = auto
+      - name: Capture the 1080p Overview
+        run: |
+          export PHENIX_OVERVIEW_SCREENSHOT="$RUNNER_TEMP/overview-shared-accents.png"
+          nix run .#phenix-maintenance -- test shell-runtime
+          test -s "$PHENIX_OVERVIEW_SCREENSHOT"
+          qs="$(nix build --no-link --print-out-paths .#quickshell)/bin/quickshell"
+          out="$RUNNER_TEMP/accent-replay"
+          dbus-run-session -- python3 configs/phenix-shell/components/tests/render-spacing.py "$out" --geometry --audio-fixture --quickshell "$qs" || { cat "$out/quickshell.log"; exit 1; }
+          cat "$out/quickshell.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overview-shared-accents
+          path: ${{ runner.temp }}/overview-shared-accents.png
+          if-no-files-found: error
