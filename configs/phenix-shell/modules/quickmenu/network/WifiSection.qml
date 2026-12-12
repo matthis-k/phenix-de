@@ -113,6 +113,14 @@ ColumnLayout {
                         : ""
                 }
             }
+            NetworkMetricsRow {
+                Layout.fillWidth: true
+                Layout.leftMargin: root.horizontalPadding
+                Layout.rightMargin: root.horizontalPadding
+                Layout.bottomMargin: root.verticalPadding
+                downloadRate: Stats.rxBytesPerSecond
+                uploadRate: Stats.txBytesPerSecond
+            }
         }
 
         Repeater {
@@ -120,8 +128,10 @@ ColumnLayout {
 
             delegate: NetworkRow {
                 required property var modelData
+                required property int index
                 Layout.fillWidth: true
                 network: modelData
+                showTrafficMetrics: !NetworkService.hasWiredConnection && index === 0
                 interactionState: root.interactionState
                 contentWidth: root.contentWidth
                 itemSpacing: root.itemSpacing
@@ -141,17 +151,6 @@ ColumnLayout {
             text: qsTr("No current connection")
             color: Config.styling.text2
             font.pixelSize: 12
-        }
-
-        NetworkMetricsRow {
-            Layout.fillWidth: true
-            visible: connectedNetworks.length > 0 || NetworkService.hasWiredConnection
-            downloadRate: Stats.rxBytesPerSecond
-            uploadRate: Stats.txBytesPerSecond
-            showSignal: connectedNetworks.length > 0 && !NetworkService.hasWiredConnection
-            signalStrength: connectedNetworks.length > 0
-                ? Number(connectedNetworks[0].signalStrength || 0)
-                : 0
         }
     }
 
