@@ -116,6 +116,14 @@ ShellRoot {
                     const output = root.named(item, "audioOutputSection");
                     const mute = output ? root.named(output, "audioDeviceMute") : null;
                     const shouldBeMuted = root.audioPhase === 1;
+                    const card = output ? root.named(output, "primaryAudioOutputCard") : null;
+                    const expectedColor = shouldBeMuted ? Config.styling.critical : Config.colors.blue;
+                    if (!card || card.accentColor !== expectedColor || card.iconColor !== expectedColor
+                            || AudioService.outputIconColor !== expectedColor || card.sliderEnabled === shouldBeMuted) {
+                        console.error("Audio device and status bar must share the active/muted accent");
+                        Qt.exit(1);
+                        return;
+                    }
                     const expected = shouldBeMuted ? "Unmute " : "Mute ";
                     if (!mute || !mute.enabled || mute.width < 40 || mute.height < 40
                             || !mute.accessibleName.startsWith(expected)
