@@ -110,7 +110,13 @@ ShellRoot {
                         Qt.exit(1);
                         return;
                     }
-                    console.log("NETWORK_PASS distinct Wi-Fi and networking controls");
+                    if (!NetworkService.hasWiredConnection || NetworkService.wifiEnabled
+                            || NetworkService.wiredDeviceName !== "enp3s0") {
+                        console.error("Expected Ethernet active with Wi-Fi off");
+                        Qt.exit(1);
+                        return;
+                    }
+                    console.log("NETWORK_PASS Ethernet active, Wi-Fi off");
                 }
                 if (root.tabs[index] === "audio" && AudioService.defaultSink) {
                     const output = root.named(item, "audioOutputSection");
@@ -149,12 +155,13 @@ ShellRoot {
                 }
                 if (root.tabs[index] === "bluetooth") {
                     const scan = root.named(item, "bluetoothDiscoveryButton");
-                    if (!scan || scan.enabled || scan.opacity >= 1 || scan.mapToItem(item, 0, 0).y > 160) {
-                        console.error("Disabled Bluetooth discovery must be dimmed and near the page header");
+                    if (!scan || !scan.enabled || BluetoothService.connectedCount !== 2
+                            || BluetoothService.otherDevices.length !== 2) {
+                        console.error("Expected two connected Bluetooth devices and two other devices");
                         Qt.exit(1);
                         return;
                     }
-                    console.log("BLUETOOTH_PASS unavailable discovery is visibly disabled");
+                    console.log("BLUETOOTH_PASS two connected and two other devices");
                 }
                 if (root.tabs[index] === "notifications") {
                     const feed = root.findFeed(item);
