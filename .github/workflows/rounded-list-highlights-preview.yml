@@ -1,0 +1,46 @@
+name: Rounded dashboard row highlights preview
+on:
+  pull_request:
+    branches: [fix/rounded-list-highlights]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: 54708ee660c881c51ae362476881b183ad926717
+          path: preview-fixtures
+      - uses: cachix/install-nix-action@a49548c11d9846ad46ecc0115273879b045f001c
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            max-jobs = auto
+      - name: Render active and detailed mixer
+        run: |
+          qs="$(nix build --no-link --print-out-paths .#quickshell)/bin/quickshell"
+          theme="$(nix build --no-link --print-out-paths --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.${builtins.currentSystem}.papirus-icon-theme')"
+          export QS_ICON_THEME=Papirus-Dark
+          export XDG_DATA_DIRS="$theme/share:/usr/local/share:/usr/share"
+          root="$PWD/configs/phenix-shell"
+          render_args=(--audio-fixture --quickshell "$qs" --icon-root "$theme/share/icons" --source "$root")
+          run_preview() {
+            local out="$RUNNER_TEMP/rounded/$1"
+            local renderer="$2"
+            shift 2
+            dbus-run-session -- python3 "$renderer" "$out" "${render_args[@]}" "$@" || { cat "$out/quickshell.log"; return 1; }
+            cat "$out/quickshell.log"
+          }
+          run_preview wifi "$root/components/tests/render-spacing.py"
+          run_preview devices preview-fixtures/configs/phenix-shell/components/tests/render-spacing.py
+          run_preview square preview-fixtures/configs/phenix-shell/components/tests/render-spacing.py --corner-radius 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phenix-rounded-row-review
+          path: ${{ runner.temp }}/rounded/
