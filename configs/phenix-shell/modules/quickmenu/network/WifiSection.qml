@@ -33,75 +33,85 @@ ColumnLayout {
         title: qsTr("Current connection")
         showDetailToggle: NetworkService.hasWiredConnection
 
-        DashboardListRow {
+        DashboardRowCard {
             Layout.fillWidth: true
             visible: NetworkService.hasWiredConnection
-            active: true
-            accentColor: Config.colors.blue
-            fillOpacity: 0.12
-            iconName: "network-wired-symbolic"
-            iconColor: Config.colors.blue
-            title: NetworkService.wiredDeviceName || qsTr("Wired connection")
-            subtitle: NetworkService.connectivity
-            status: qsTr("Connected")
-            statusColor: Config.colors.blue
-            iconSlotWidth: root.iconSlotWidth
-            iconSize: root.itemIconSize
-            titleSize: root.itemTextSize
-            subtitleSize: root.itemSubtextSize
-            horizontalPadding: root.horizontalPadding
-            verticalPadding: root.verticalPadding
-            contentSpacing: root.iconTextGap
-            accessory: Component {
-                SmallButton {
-                    text: qsTr("Disconnect")
-                    accessibleName: qsTr("Disconnect wired connection")
-                    onClicked: NetworkService.disconnectWired()
+            heading: wiredHeading
+
+            DashboardListRow {
+                Layout.fillWidth: true
+                id: wiredHeading
+                active: true
+                accentColor: Config.colors.blue
+                fillOpacity: 0.12
+                iconName: "network-wired-symbolic"
+                iconColor: Config.colors.blue
+                title: NetworkService.wiredDeviceName || qsTr("Wired connection")
+                subtitle: NetworkService.connectivity
+                status: qsTr("Connected")
+                statusColor: Config.colors.blue
+                iconSlotWidth: root.iconSlotWidth
+                iconSize: root.itemIconSize
+                titleSize: root.itemTextSize
+                subtitleSize: root.itemSubtextSize
+                horizontalPadding: root.horizontalPadding
+                verticalPadding: root.verticalPadding
+                contentSpacing: root.iconTextGap
+                accessory: Component {
+                    SmallButton {
+                        text: qsTr("Disconnect")
+                        accessibleName: qsTr("Disconnect wired connection")
+                        onClicked: NetworkService.disconnectWired()
+                    }
                 }
             }
-        }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            visible: NetworkService.hasWiredConnection && connectedSection.detailed
-            spacing: Config.spacing.xxs
-
-            InfoRow {
+            ColumnLayout {
                 Layout.fillWidth: true
-                visible: !!root.activeInterface && root.activeInterface.mac !== ""
-                iconName: "network-server-symbolic"
-                label: qsTr("Interface MAC")
-                value: root.activeInterface ? root.activeInterface.mac : ""
-            }
+                visible: connectedSection.detailed && !!root.activeInterface
+                Layout.leftMargin: root.horizontalPadding
+                Layout.rightMargin: root.horizontalPadding
+                Layout.topMargin: Config.spacing.xxs
+                Layout.bottomMargin: root.verticalPadding
+                spacing: Config.spacing.xxs
 
-            InfoRow {
-                Layout.fillWidth: true
-                visible: !!root.activeInterface
-                iconName: "network-server-symbolic"
-                label: qsTr("IPv4")
-                value: root.activeInterface
-                    ? NetworkInterfaces.formatAddresses(root.activeInterface.ipv4)
-                    : ""
-            }
+                InfoRow {
+                    Layout.fillWidth: true
+                    visible: !!root.activeInterface && root.activeInterface.mac !== ""
+                    iconName: "network-server-symbolic"
+                    label: qsTr("Interface MAC")
+                    value: root.activeInterface ? root.activeInterface.mac : ""
+                }
 
-            InfoRow {
-                Layout.fillWidth: true
-                visible: !!root.activeInterface && root.activeInterface.ipv6.length > 0
-                iconName: "network-server-symbolic"
-                label: qsTr("IPv6")
-                value: root.activeInterface
-                    ? NetworkInterfaces.formatAddresses(root.activeInterface.ipv6)
-                    : ""
-            }
+                InfoRow {
+                    Layout.fillWidth: true
+                    visible: !!root.activeInterface
+                    iconName: "network-server-symbolic"
+                    label: qsTr("IPv4")
+                    value: root.activeInterface
+                        ? NetworkInterfaces.formatAddresses(root.activeInterface.ipv4)
+                        : ""
+                }
 
-            InfoRow {
-                Layout.fillWidth: true
-                visible: !!root.activeInterface
-                iconName: "dialog-information-symbolic"
-                label: qsTr("Link state / MTU")
-                value: root.activeInterface
-                    ? `${root.activeInterface.state} · ${root.activeInterface.mtu}`
-                    : ""
+                InfoRow {
+                    Layout.fillWidth: true
+                    visible: !!root.activeInterface && root.activeInterface.ipv6.length > 0
+                    iconName: "network-server-symbolic"
+                    label: qsTr("IPv6")
+                    value: root.activeInterface
+                        ? NetworkInterfaces.formatAddresses(root.activeInterface.ipv6)
+                        : ""
+                }
+
+                InfoRow {
+                    Layout.fillWidth: true
+                    visible: !!root.activeInterface
+                    iconName: "dialog-information-symbolic"
+                    label: qsTr("Link state / MTU")
+                    value: root.activeInterface
+                        ? `${root.activeInterface.state} · ${root.activeInterface.mtu}`
+                        : ""
+                }
             }
         }
 
