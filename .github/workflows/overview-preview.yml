@@ -1,5 +1,7 @@
 name: Overview screenshot
 on:
+  pull_request:
+    branches: [fix/overview-session-order]
   push:
     branches: [preview/overview-session-order]
 permissions:
