@@ -103,6 +103,36 @@ def add_preview_audio(config):
     source = replace_once(audio.read_text(),
         "root.normalizer.outputDeviceEntries() : []",
         "(defaultSink ? [root.normalizer.normalizeDevice(defaultSink, false)] : []) : []")
+    source = replace_once(source,
+        "(defaultSink ? [root.normalizer.normalizeDevice(defaultSink, false)] : [])",
+        "root.previewMixerOutputs()")
+    source = replace_once(source, "    function toggleMuteById(", """    function previewMixerOutputs() {
+        const headphones = { id: 502, nickname: "USB headset", audio: { volume: 0.44, muted: false } };
+        const specs = [
+            { id: 601, app: "Firefox", title: "Firefox · Music stream", icon: "firefox", volume: 0.72, muted: false, sink: defaultSink },
+            { id: 602, app: "Firefox", title: "Firefox · Tutorial video", icon: "firefox", volume: 0.38, muted: false, sink: defaultSink },
+            { id: 603, app: "Spotify", title: "Spotify", icon: "audio-x-generic-symbolic", volume: 0.56, muted: false, sink: defaultSink },
+            { id: 604, app: "Discord", title: "Discord · Voice chat", icon: "audio-headset-symbolic", volume: 0.31, muted: true, sink: headphones }
+        ];
+        return [defaultSink, headphones].map(sink => {
+            const device = root.normalizer.normalizeDevice(sink, false);
+            device.streams = specs.filter(s => s.sink.id === sink.id).map(s => {
+                const entry = root.normalizer.normalizeStream({
+                    id: s.id,
+                    properties: { "application.name": s.app, "media.name": s.title, "application.icon-name": s.icon },
+                    audio: { volume: s.volume, muted: s.muted }
+                });
+                entry.targetId = String(s.sink.id);
+                entry.targetName = s.sink.nickname;
+                entry.defaultTarget = s.sink.id === defaultSink.id;
+                return entry;
+            });
+            return device;
+        });
+    }
+
+    function toggleMuteById(""")
+
     start = source.index("    function toggleMuteById(")
     before, tail = source[:start], source[start:]
     tail = tail.replace("const node = root.pipewireQuery.rawNodeById(id);",
