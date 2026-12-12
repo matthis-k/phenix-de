@@ -129,7 +129,7 @@ ModelTreeBackendBase {
             }
         }
         const base = {
-            id: entry.id.replace(/\.desktop$/, "").toLowerCase().replace(/[\s-]/g, "_"),
+            id: entry.id,
             title: entry.name,
             subtitle: entry.genericName || entry.comment || null,
             icon: entry.icon || "application-x-executable",
@@ -184,92 +184,10 @@ ModelTreeBackendBase {
         }
 
         const actionId = cmdAction.actionId || (action ? action.id : null);
-        root.debugLog("desktop-launch", "Activating desktop entry", {
-            resultId: result ? result.id : null,
-            entryId: entry.id,
-            name: entry.name || null,
-            actionId: actionId || "open",
-            command: entry.command || [],
-            workingDirectory: entry.workingDirectory || "",
-            runInTerminal: !!entry.runInTerminal
-        });
-        if (!actionId || actionId === "open" || actionId === "run") {
-            launchDesktopCommand(entry.command, entry.workingDirectory, entry.runInTerminal);
-            return;
-        }
-
-        var desktopAction = null;
-        var availableActionIds = [];
-        if (entry.actions) {
-            for (var ai = 0; ai < entry.actions.length; ai += 1) {
-                var act = entry.actions[ai];
-                if (act) {
-                    availableActionIds.push(act.id || "");
-                    if (act.id === actionId)
-                        desktopAction = act;
-                }
-            }
-        }
-        if (desktopAction) {
-            root.debugLog("desktop-launch", "Activating desktop action", {
-                entryId: entry.id,
-                actionId: actionId,
-                command: desktopAction.command || []
-            });
-            launchDesktopCommand(desktopAction.command, entry.workingDirectory, entry.runInTerminal);
-        } else {
-            root.debugLog("desktop-launch", "Desktop action not found", {
-                entryId: entry.id,
-                actionId: actionId,
-                availableActions: availableActionIds
-            });
-        }
-    }
-
-    function launchDesktopCommand(command, workingDirectory, runInTerminal) {
-        tracer.debug("launchDesktopCommand", function() { return { commandLen: command ? command.length : 0, workingDir: workingDirectory || "", runInTerminal: runInTerminal }; });
-        if (!command || command.length === 0) {
-            root.debugLog("desktop-launch", "Empty desktop command", {});
-            return;
-        }
-
-        const launchCommand = stripDesktopFieldCodes(command);
-        if (launchCommand.length === 0) {
-            root.debugLog("desktop-launch", "Desktop command only contained field codes", {
-                originalCommand: command || []
-            });
-            return;
-        }
-
-        if (runInTerminal) {
-            const terminalCommand = ["systemd-run", "--user", "--scope", "--collect", "--same-dir", "--", "setsid", "sh", "-lc", "exec \"${TERMINAL:-kitty}\" -e \"$@\"", "launcher-terminal"].concat(launchCommand);
-            root.debugLog("desktop-launch", "Executing terminal desktop command", {
-                originalCommand: command,
-                launchCommand: launchCommand,
-                systemdCommand: terminalCommand,
-                workingDirectory: workingDirectory || ""
-            });
-            Quickshell.execDetached({
-                command: terminalCommand,
-                workingDirectory: workingDirectory || ""
-            });
-            return;
-        }
-
-        const systemdCommand = ["systemd-run", "--user", "--scope", "--collect", "--same-dir", "--"].concat(launchCommand);
-        root.debugLog("desktop-launch", "Executing desktop command", {
-            originalCommand: command,
-            launchCommand: launchCommand,
-            systemdCommand: systemdCommand,
-            workingDirectory: workingDirectory || ""
-        });
-        Quickshell.execDetached({
-            command: systemdCommand,
-            workingDirectory: workingDirectory || ""
-        });
-    }
-
-    function stripDesktopFieldCodes(command) {
-        return (command || []).filter(arg => !/^%[fFuUdDnNickvm]$/.test(arg || ""));
+        const command = ["systemd-run", "--user", "--scope", "--collect", "--",
+            "phenix-desktop-launch", entry.id];
+        if (actionId && actionId !== "open" && actionId !== "run")
+            command.push(actionId);
+        Quickshell.execDetached({ command: command });
     }
 }

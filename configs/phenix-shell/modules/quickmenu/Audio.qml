@@ -7,6 +7,9 @@ import "audio"
 
 DashboardPage {
     id: root
+    readonly property int mediaPlayerCount: MediaPlayback.players.length
+    readonly property var activePlayer: MediaPlayback.primary
+
 
     title: qsTr("Audio")
     scrollable: true

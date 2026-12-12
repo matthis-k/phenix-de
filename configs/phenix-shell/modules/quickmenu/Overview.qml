@@ -9,6 +9,9 @@ import qs.components
 
 DashboardPage {
     id: root
+    readonly property int mediaPlayerCount: MediaPlayback.players.length
+    readonly property var activePlayer: MediaPlayback.primary
+
 
     title: qsTr("Quick Settings")
     // Normal dashboards fit without scrolling. Still let keyboard and pointer users

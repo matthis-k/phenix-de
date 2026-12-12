@@ -11,6 +11,7 @@ Rectangle {
     anchors.fill: parent
     color: Config.styling.bg0
 
+    readonly property real rightStatusWidth: right.width
     readonly property bool rightExpanded: !!screenState && screenState.barExpandedForDashboard
     readonly property int transitionMs: screenState
         ? screenState.dashboardTransitionMs

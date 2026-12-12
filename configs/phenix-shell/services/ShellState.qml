@@ -256,6 +256,28 @@ Singleton {
     }
 
     IpcHandler {
+        target: IpcTargets.name("dashboard")
+        function open(tab: string) {
+            root.forActiveScreens(screen => root.getScreenByName(screen.name).openDashboard(tab));
+        }
+        function layout(): string {
+            return JSON.stringify(root.instances.map(state => ({
+                screen: state.screen.name,
+                screenWidth: state.screen.width,
+                screenHeight: state.screen.height,
+                phase: state.dashboardPhase,
+                activeTab: state.activeTab,
+                dashboardWidth: state.dashboardWidth,
+                barStatusWidth: state.bar.rightStatusWidth,
+                panel: state.quickmenu.layoutReport()
+            })));
+        }
+        function close() {
+            root.forActiveScreens(screen => root.getScreenByName(screen.name).closeDashboard());
+        }
+    }
+
+    IpcHandler {
         target: IpcTargets.name("launcher")
         Component.onCompleted: { tracer.info("ipc-handler", function() { return { target: "launcher" }; }); }
         function open() {
