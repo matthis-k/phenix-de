@@ -219,7 +219,7 @@ PanelWindow {
 
     Component {
         id: networkPageComponent
-        Network {}
+        Network { shellScreenState: root.shellScreenState }
     }
 
     Component {
@@ -259,7 +259,16 @@ PanelWindow {
     Shortcut {
         sequence: "Escape"
         enabled: root.dashboardVisible && !!root.shellScreenState
-        onActivated: root.shellScreenState.closeDashboard()
+        onActivated: {
+            const focused = inputSurface.Window.window?.activeFocusItem;
+            if (focused && focused.confirming && typeof focused.cancelConfirmation === "function") {
+                focused.cancelConfirmation();
+                return;
+            }
+            if (selection.currentItem?.item?.closeLocalView?.())
+                return;
+            root.shellScreenState.closeDashboard();
+        }
     }
 
     Item {
@@ -329,7 +338,7 @@ PanelWindow {
             Rectangle {
                 anchors.fill: parent
                 color: Config.styling.bg0
-                radius: Config.styling.radius
+                radius: Config.styling.shapeRadius
             }
 
             SwipeView {

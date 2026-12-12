@@ -74,7 +74,18 @@ Singleton {
         property int dashboardWidth: 392
         readonly property var dashboardTabs: DashboardPresentation.tabOrder
         property string activeTab: ""
+        property string pendingWifiNetworkId: ""
         property string dashboardPhase: "closed"
+
+        onActiveTabChanged: {
+            if (activeTab !== "wifi")
+                pendingWifiNetworkId = "";
+        }
+
+        function openWifiNetwork(id) {
+            openDashboard("wifi");
+            pendingWifiNetworkId = id || "";
+        }
         readonly property bool dashboardOpen: dashboardPhase !== "closed"
         readonly property bool barExpandedForDashboard: dashboardOpen
         readonly property int dashboardTransitionMs: Config.motion.medium

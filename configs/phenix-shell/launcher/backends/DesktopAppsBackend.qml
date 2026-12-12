@@ -27,6 +27,7 @@ ModelTreeBackendBase {
     ]
 
     treeRoots: appTree
+    scopedRootProvider: exactAppActionRoot
 
     readonly property var appTree: buildAppTree()
 
@@ -85,6 +86,37 @@ ModelTreeBackendBase {
             evaluationProfile: visualRootProfile(),
             children: children
         }];
+    }
+
+    function exactAppActionRoot(query, context) {
+        const normalize = value => String(value || "").trim().toLowerCase().replace(/[-_\s]+/g, " ");
+        const terms = normalize(query?.raw);
+        if (!terms.includes(" "))
+            return null;
+        const matching = [];
+        for (const app of appTree[0]?.children || []) {
+            const name = normalize(app.title);
+            if (!terms.startsWith(name + " "))
+                continue;
+            const subject = terms.slice(name.length + 1);
+            for (const action of app.children || []) {
+                if ([action.title, ...(action.aliases || [])].some(alias => normalize(alias) === subject))
+                    matching.push({ app, action });
+            }
+        }
+        if (matching.length !== 1)
+            return null;
+        const { app, action } = matching[0];
+        const activateAction = root.actionDto("open-app-action", action.title, action.action);
+        activateAction.default = true;
+        const row = root.nodeDto({
+            id: "desktop:" + app.id + ":" + action.id,
+            label: action.title, subtitle: app.title, icon: action.icon,
+            evaluationProfile: EvalProfiles.leafProfile({ strategies: [], evidence: ["provider-discovery"] }),
+            actionList: [activateAction],
+            meta: { discovery: { request: context?.directive?.raw ?? query.raw, score: 0.99 } }
+        });
+        return root.backendRootDto([row], { behavior: { providerDiscovery: true } });
     }
 
     function entryNode(entry) {
