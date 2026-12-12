@@ -103,3 +103,12 @@ Set `phenix.de.shell.statusIndicatorStyle` in Home Manager:
 For a one-off standalone shell launch, set `PHENIX_STATUS_INDICATOR_STYLE`.
 Hover is always a neutral fill, focus is an inset outline, and status colors
 still report the underlying service, not which panel is open.
+
+### When a style needs its own component
+
+Keep geometry tokens such as spacing, radius and height as parameters. Use a
+separate visual template when the structure changes (for example, a segmented
+slider track versus a continuous rail). The selection can live in one place,
+while the native Qt Quick control still owns input, value and accessibility.
+The status strip does not need three copies of the bar: only its open-state
+decoration changes.

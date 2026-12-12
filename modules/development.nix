@@ -181,7 +181,8 @@
                   dbus-run-session --config-file=${pkgs.dbus}/share/dbus-1/session.conf -- \
                     bash configs/phenix-shell/tests/run-headless-overview.sh "$shell_package"
                   QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-                    qmltestrunner -input configs/phenix-shell/components/tests/tst_StatusStrip.qml
+                    qmltestrunner -import ${pkgs.kdePackages.qtdeclarative}/${pkgs.kdePackages.qtbase.qtQmlPrefix} \
+                      -input configs/phenix-shell/components/tests/tst_StatusStrip.qml
                   tray_preview="$(mktemp -d)"
                   trap 'rm -rf "$tray_preview"' EXIT
                   qs_package="$(nix build --no-link --print-out-paths .#quickshell)"
