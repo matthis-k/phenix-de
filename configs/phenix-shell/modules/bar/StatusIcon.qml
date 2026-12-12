@@ -8,7 +8,7 @@ InteractiveButton {
     id: root
     objectName: tabName !== "" ? "barStatus:" + tabName : ""
     property var screenState
-    property bool active: false
+    readonly property bool active: screenState ? screenState.isIndicatorActive(tabName) : false
     property bool leadingEdge: false
     property bool trailingEdge: false
     property int stripRadius: 0
@@ -48,7 +48,6 @@ InteractiveButton {
     toolTipDelay: 420
     toolTipTimeout: 0
 
-    active: screenState ? screenState.isIndicatorActive(tabName) : false
     scaleIcon: true
     iconScaleTarget: statusIcon
     hoveredScale: 1.0
