@@ -1,0 +1,41 @@
+name: Overview volume replay
+on:
+  pull_request:
+    branches: [fix/overview-muted-volume]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: e672e3f23ed66afa80e6080bdda7efd105b25aba
+      - uses: cachix/install-nix-action@a49548c11d9846ad46ecc0115273879b045f001c
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            max-jobs = auto
+      - name: Replay Overview with and without a reading
+        run: |
+          qs="$(nix build --no-link --print-out-paths .#quickshell)/bin/quickshell"
+          render=configs/phenix-shell/components/tests/render-spacing.py
+          for variant in no-output with-output; do
+            out="$RUNNER_TEMP/volume/$variant"
+            fixture=()
+            if [[ "$variant" = with-output ]]; then fixture+=(--audio-fixture); fi
+            if ! dbus-run-session -- python3 "$render" "$out" --geometry --quickshell "$qs" "${fixture[@]}"; then
+              cat "$out/quickshell.log" || true
+              exit 1
+            fi
+            cat "$out/quickshell.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: overview-volume-replay
+          path: ${{ runner.temp }}/volume/
+          if-no-files-found: warn
