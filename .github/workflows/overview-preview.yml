@@ -1,5 +1,7 @@
 name: Overview screenshot
 on:
+  pull_request:
+    branches: [feat/overview-lock-session]
   push:
     branches: [preview/overview-lock-session]
 permissions:
@@ -11,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
-          ref: 62b7119a7b3bc51fd8aaa5f5841f3dd07e662d84
+          ref: 4fee42f79a730ba5e2f736d8045e7b87bc417965
       - uses: cachix/install-nix-action@a49548c11d9846ad46ecc0115273879b045f001c
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
