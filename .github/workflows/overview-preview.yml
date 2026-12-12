@@ -1,0 +1,31 @@
+name: Overview screenshot
+on:
+  pull_request:
+    branches: [fix/wider-status-underline]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: f15b753fa73791d17bab37a5ffef8011ace7a5e1
+      - uses: cachix/install-nix-action@a49548c11d9846ad46ecc0115273879b045f001c
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            max-jobs = auto
+      - name: Capture the 1080p Overview
+        run: |
+          export PHENIX_OVERVIEW_SCREENSHOT="$RUNNER_TEMP/overview-status-underline.png"
+          nix run .#phenix-maintenance -- test shell-runtime
+          test -s "$PHENIX_OVERVIEW_SCREENSHOT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overview-status-underline
+          path: ${{ runner.temp }}/overview-status-underline.png
+          if-no-files-found: error
