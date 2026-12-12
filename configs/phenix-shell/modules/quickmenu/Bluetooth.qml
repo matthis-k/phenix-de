@@ -17,7 +17,8 @@ DashboardPage {
             ? qsTr("%n device(s) connected", "", BluetoothService.connectedCount)
             : qsTr("No devices connected")
     accentRole: "bluetooth"
-    fillHeight: true
+    readonly property bool canDiscover: BluetoothService.available && BluetoothService.enabled && !BluetoothService.blocked
+    fillHeight: canDiscover
     headerAccessory: Component {
         DashboardToggleSwitch {
             objectName: "bluetoothRadioToggle"
@@ -53,7 +54,7 @@ DashboardPage {
 
     function ensureDiscovery() {
         if (root.visible
-                && BluetoothService.enabled
+                && root.canDiscover
                 && !BluetoothService.scanning
                 && BluetoothService.devices.length === 0)
             BluetoothService.scan(true);
@@ -97,7 +98,7 @@ DashboardPage {
     }
 
     BluetoothDeviceSection {
-        Layout.fillHeight: BluetoothService.available && BluetoothService.enabled
+        Layout.fillHeight: root.canDiscover
         title: qsTr("Other devices")
         devices: BluetoothService.enabled ? root.otherDevices : []
         interactionState: interactionState
@@ -105,7 +106,7 @@ DashboardPage {
             : BluetoothService.blocked ? qsTr("Unblock Bluetooth to scan.")
             : !BluetoothService.enabled ? qsTr("Turn on Bluetooth to scan.")
             : BluetoothService.scanning ? "" : qsTr("No Bluetooth devices found")
-        scroll: BluetoothService.available && BluetoothService.enabled
+        scroll: root.canDiscover
         tabSwipeTarget: root.tabSwipeTarget
         contentWidth: root.contentWidth
         itemSpacing: root.itemSpacing
@@ -121,7 +122,7 @@ DashboardPage {
             DashboardIconButton {
                 objectName: "bluetoothDiscoveryButton"
                 accessibleName: BluetoothService.scanning ? qsTr("Stop scanning") : qsTr("Scan for Bluetooth devices")
-                enabled: BluetoothService.available && BluetoothService.enabled
+                enabled: root.canDiscover
                 active: BluetoothService.scanning
                 iconName: BluetoothService.scanning ? "process-stop-symbolic" : "view-refresh-symbolic"
                 iconColor: root.accentColor
