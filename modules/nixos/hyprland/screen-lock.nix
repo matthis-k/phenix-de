@@ -7,42 +7,55 @@
 let
   cfg = config.phenix.de.hyprland;
   lock = cfg.screenLock;
-  loginctl = "${pkgs.systemd}/bin/loginctl";
-  systemctl = "${pkgs.systemd}/bin/systemctl";
-  setLockedHint = "${pkgs.systemd}/bin/busctl --system call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session SetLockedHint b";
-  idleConfig = pkgs.writeText "phenix-hypridle.conf" ''
-    general {
-        lock_cmd = ${systemctl} --user start phenix-hyprlock.service
-        on_lock_cmd = ${setLockedHint} true
-        on_unlock_cmd = ${setLockedHint} false
-        before_sleep_cmd = ${loginctl} lock-session auto
-        inhibit_sleep = 3
-    }
-  '';
+  defaultHyprlock = lock.enable && lock.backend == "hyprlock" && !config.programs.phenix-lock.enable;
+  idleConfig = import ../../lib/lock-idle-config.nix {
+    inherit pkgs;
+    lockerService = "phenix-hyprlock";
+    lockAction = "start";
+  };
 in
 {
   options.phenix.de.hyprland.screenLock = {
     enable = lib.mkEnableOption ''
-      the Hyprlock and logind bridge (requires a tested unlock method)
+      the Wayland screen locker and logind bridge (requires a tested unlock method)
     '';
+
+    backend = lib.mkOption {
+      type = lib.types.enum [
+        "hyprlock"
+        "phenix"
+      ];
+      default = "hyprlock";
+      description = "Default locker for the Phenix Hyprland preset. Phenix can also be enabled directly via programs.phenix-lock.";
+    };
+
+    background = lib.mkOption {
+      type = lib.types.enum [
+        "blurred"
+        "wallpaper"
+      ];
+      default = "wallpaper";
+      description = "Default background setting for programs.phenix-lock in the Phenix Hyprland preset.";
+    };
 
     configFile = lib.mkOption {
       type = lib.types.path;
       default = ../../../configs/hypr/hyprlock.conf;
-      description = "Declarative Hyprlock configuration. Only read when screenLock.enable is true.";
+      description = "Declarative Hyprlock configuration. Only read by the Hyprlock backend.";
     };
   };
 
-  config = lib.mkIf (cfg.enable && lock.enable) {
-    # Use the NixOS locker-specific PAM service as provided; do not change
-    # credentials or global PAM policy.
-    programs.hyprlock.enable = true;
+  config = lib.mkIf cfg.enable {
+    programs.phenix-lock = {
+      enable = lib.mkDefault (lock.enable && lock.backend == "phenix");
+      background = lib.mkDefault lock.background;
+    };
 
-    systemd.user.services = {
+    programs.hyprlock.enable = lib.mkIf defaultHyprlock true;
+
+    systemd.user.services = lib.mkIf defaultHyprlock {
       hypridle.serviceConfig.ExecStart = lib.mkForce "${lib.getExe config.services.hypridle.package} --config ${idleConfig}";
 
-      # Coalesce repeated lock requests. No unlock command is exposed here;
-      # only the locker can finish authentication and unlock the compositor.
       phenix-hyprlock = {
         description = "Lock the Phenix Wayland session";
         partOf = [ "graphical-session.target" ];

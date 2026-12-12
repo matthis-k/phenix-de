@@ -66,6 +66,7 @@ in
         Environment = [
           "PATH=%h/.nix-profile/bin:/etc/profiles/per-user/%u/bin:/run/wrappers/bin:/run/current-system/sw/bin"
           "PHENIX_STATUS_INDICATOR_STYLE=${config.home.sessionVariables.PHENIX_STATUS_INDICATOR_STYLE}"
+          "QS_ICON_THEME=${iconThemeName}"
           "PHENIX_TRAY_NATIVE_ACTIONS=${config.home.sessionVariables.PHENIX_TRAY_NATIVE_ACTIONS}"
         ]
         ++ lib.optionals useDevConfig [ "PHENIX_DEV=1" ];
