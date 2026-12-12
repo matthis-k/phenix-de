@@ -101,6 +101,15 @@ ShellRoot {
                         Qt.exit(1);
                         return;
                     }
+                    const connected = root.named(item, "connectedNetworkRow");
+                    const available = root.named(item, "availableNetworkRow");
+                    if (connected && available
+                            && (connected.active || connected.backgroundColor !== available.backgroundColor
+                                || connected.status === available.status)) {
+                        console.error("Connected Wi-Fi must share the normal row surface and retain its status label");
+                        Qt.exit(1);
+                        return;
+                    }
                     console.log("NETWORK_PASS distinct Wi-Fi and networking controls");
                 }
                 if (root.tabs[index] === "audio" && AudioService.defaultSink) {
