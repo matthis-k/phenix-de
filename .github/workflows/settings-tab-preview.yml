@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
-          ref: 8a9b474aa1056dcfbe3f87f20a4be5c9895fe8d4
+          ref: 8064db9f692a47a06949d6cc21e98bb13716239c
           path: candidate
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
@@ -32,10 +32,20 @@ jobs:
           export QS_ICON_THEME=Papirus-Dark
           export XDG_DATA_DIRS="$theme/share:/usr/local/share:/usr/share"
           cd ..
+          python3 - <<'PY'
+          from pathlib import Path
+          render = Path("configs/phenix-shell/components/tests/render-spacing.py")
+          baseline = Path("baseline") / render
+          a = baseline.read_text()
+          b = (Path("candidate") / render).read_text()
+          start = "def add_preview_icons("
+          end = "def main("
+          baseline.write_text(a[:a.index(start)] + b[b.index(start):b.index(end)] + a[a.index(end):])
+          PY
           for variant in baseline candidate; do
             out="$RUNNER_TEMP/tab-review/$variant"
             render="$variant/configs/phenix-shell/components/tests/render-spacing.py"
-            if ! dbus-run-session -- python3 "$render" "$out" --audio-fixture --quickshell "$qs"; then
+            if ! dbus-run-session -- python3 "$render" "$out" --audio-fixture --quickshell "$qs" --icon-root "$theme/share/icons"; then
               cat "$out/quickshell.log" || true
               exit 1
             fi

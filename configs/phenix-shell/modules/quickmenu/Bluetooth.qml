@@ -97,13 +97,15 @@ DashboardPage {
     }
 
     BluetoothDeviceSection {
-        Layout.fillHeight: true
+        Layout.fillHeight: BluetoothService.available && BluetoothService.enabled
         title: qsTr("Other devices")
         devices: BluetoothService.enabled ? root.otherDevices : []
         interactionState: interactionState
-        emptyText: !BluetoothService.available || BluetoothService.blocked || !BluetoothService.enabled
-            || BluetoothService.scanning ? "" : qsTr("No Bluetooth devices found")
-        scroll: true
+        emptyText: !BluetoothService.available ? qsTr("Connect a Bluetooth adapter to scan.")
+            : BluetoothService.blocked ? qsTr("Unblock Bluetooth to scan.")
+            : !BluetoothService.enabled ? qsTr("Turn on Bluetooth to scan.")
+            : BluetoothService.scanning ? "" : qsTr("No Bluetooth devices found")
+        scroll: BluetoothService.available && BluetoothService.enabled
         tabSwipeTarget: root.tabSwipeTarget
         contentWidth: root.contentWidth
         itemSpacing: root.itemSpacing
