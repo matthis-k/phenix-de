@@ -14,6 +14,7 @@ DashboardRowCard {
     required property var network
     property var interactionState: null
     property int contentWidth: 320
+    property bool showTrafficMetrics: false
     property int itemSpacing: Config.spacing.itemStack
     property int rowHeight: 36
     property int iconSlotWidth: 28
@@ -326,6 +327,18 @@ DashboardRowCard {
                 }
             }
         }
+    }
+
+    NetworkMetricsRow {
+        visible: rowRoot.showTrafficMetrics
+        Layout.fillWidth: true
+        Layout.leftMargin: rowRoot.horizontalPadding
+        Layout.rightMargin: rowRoot.horizontalPadding
+        Layout.bottomMargin: rowRoot.verticalPadding
+        downloadRate: Stats.rxBytesPerSecond
+        uploadRate: Stats.txBytesPerSecond
+        showSignal: true
+        signalStrength: Number(rowRoot.network?.signalStrength || 0)
     }
 
     function securityLabel(network) {
