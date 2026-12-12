@@ -43,14 +43,7 @@ case "$*" in
   '-g WIFI-HW,WIFI radio') printf 'enabled:disabled\n';;
   '-g CONNECTIVITY general') echo full;;
   '-g DEVICE,TYPE,STATE,IP4.ADDRESS device status') printf 'enp3s0:ethernet:connected:192.0.2.42\nwlan0:wifi:unavailable:\n';;
-  '-g ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY d wifi')
-    cat <<'NETS'
-yes:87:5180:Studio:02\:00\:00\:00\:00\:01:WPA2
-no:72:2437:Workshop:02\:00\:00\:00\:00\:02:WPA2
-no:57:5200:Guest:02\:00\:00\:00\:00\:03:--
-no:42:2412:Library:02\:00\:00\:00\:00\:04:WPA3
-NETS
-    ;;
+  '-g ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY d wifi') :;;
   monitor) exec sleep 60;;
 esac
 """,
