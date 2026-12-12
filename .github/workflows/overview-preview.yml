@@ -1,0 +1,31 @@
+name: Overview screenshot
+on:
+  push:
+    branches: [preview/overview-session-order]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: dde048634e45f0449a1762a53562da852e929d91
+      - uses: cachix/install-nix-action@a49548c11d9846ad46ecc0115273879b045f001c
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            max-jobs = auto
+      - name: Capture the 1080p Overview
+        run: |
+          export PHENIX_OVERVIEW_SCREENSHOT="$RUNNER_TEMP/overview-session-order.png"
+          nix run .#phenix-maintenance -- test shell-runtime
+          test -s "$PHENIX_OVERVIEW_SCREENSHOT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overview-session-order
+          path: ${{ runner.temp }}/overview-session-order.png
+          if-no-files-found: error
