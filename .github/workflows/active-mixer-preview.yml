@@ -1,0 +1,35 @@
+name: Active sound mixer preview
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+      - uses: cachix/install-nix-action@a49548c11d9846ad46ecc0115273879b045f001c
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            max-jobs = auto
+      - name: Render active and detailed mixer
+        run: |
+          qs="$(nix build --no-link --print-out-paths .#quickshell)/bin/quickshell"
+          theme="$(nix build --no-link --print-out-paths --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.${builtins.currentSystem}.papirus-icon-theme')"
+          export QS_ICON_THEME=Papirus-Dark
+          export XDG_DATA_DIRS="$theme/share:/usr/local/share:/usr/share"
+          out="$RUNNER_TEMP/mixer"
+          dbus-run-session -- python3 configs/phenix-shell/components/tests/render-spacing.py "$out" --audio-fixture --quickshell "$qs" --icon-root "$theme/share/icons" || { cat "$out/quickshell.log"; exit 1; }
+          cat "$out/quickshell.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phenix-active-mixer
+          path: |
+            ${{ runner.temp }}/mixer/*audio*.png
+            ${{ runner.temp }}/mixer/quickshell.log
