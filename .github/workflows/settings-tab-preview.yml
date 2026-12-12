@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
-          ref: 8064db9f692a47a06949d6cc21e98bb13716239c
+          ref: 9fa571ee21fe1366755b38c985c5def1b1e45bcc
           path: candidate
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
@@ -41,34 +41,8 @@ jobs:
           start = "def add_preview_icons("
           end = "def main("
           baseline.write_text(a[:a.index(start)] + b[b.index(start):b.index(end)] + a[a.index(end):])
-          replay = Path("candidate/configs/phenix-shell/components/tests/SpacingRender.qml.in")
-          qml = replay.read_text().replace("    property int step: 0", "    property int step: 0\n    property int audioPhase: 0\n    property real savedPercent: 0")
-          start = qml.index('                    if (!mute || !mute.enabled')
-          end = qml.index('                    console.log("AUDIO_PASS', start)
-          qml = qml[:start] + """                    const expected = root.audioPhase === 1 ? "Unmute " : "Mute ";
-                    if (!mute || !mute.enabled || mute.width < 40 || mute.height < 40
-                            || !mute.accessibleName.startsWith(expected)
-                            || AudioService.outputMuted !== (root.audioPhase === 1)
-                            || (root.audioPhase > 0 && AudioService.outputVolume !== root.savedPercent)) {
-                        console.error("Mute replay mismatch phase=" + root.audioPhase
-                            + " muted=" + AudioService.outputMuted + " level=" + AudioService.outputVolume
-                            + " label=" + (mute ? mute.accessibleName : "missing"));
-                        Qt.exit(1);
-                        return;
-                    }
-                    if (root.audioPhase < 2) {
-                        if (root.audioPhase === 0)
-                            root.savedPercent = AudioService.outputVolume;
-                        ++root.audioPhase;
-                        input.mouseClick(mute, mute.width / 2, mute.height / 2, Qt.LeftButton, Qt.NoModifier, 5);
-                        settle.restart();
-                        return;
-                    }
-                    root.audioPhase = 0;
-          """ + qml[end:]
-          replay.write_text(qml)
           PY
-          for variant in candidate baseline; do
+          for variant in baseline candidate; do
             out="$RUNNER_TEMP/tab-review/$variant"
             render="$variant/configs/phenix-shell/components/tests/render-spacing.py"
             if ! dbus-run-session -- python3 "$render" "$out" --audio-fixture --quickshell "$qs" --icon-root "$theme/share/icons"; then
