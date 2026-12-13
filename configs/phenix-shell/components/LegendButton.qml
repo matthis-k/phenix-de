@@ -15,18 +15,34 @@ ActionButton {
 
     default property alias content: contentRow.children
 
-    readonly property var visibilityRevision: graphView && graphView.visibilityRevision !== undefined
-        ? graphView.visibilityRevision
-        : 0
-    readonly property bool effectiveChecked: {
-        const _ = root.visibilityRevision;
-        if (!root.graphView || !root.graphView.isSeriesVisible)
-            return false;
+    readonly property bool effectiveChecked: legendState.checked
 
-        const names = root.seriesNames();
-        return names.length > 0
-            && names.some(name => root.graphView.isSeriesVisible(name) === true);
+    QtObject {
+        id: legendState
+        property bool checked: false
     }
+
+    // Graph delegates may be rebuilding while the visibility signal is emitted.
+    // Read the settled graph once; don't read it inside a visual binding.
+    function scheduleCheckedUpdate() {
+        Qt.callLater(root.updateChecked)
+    }
+
+    function updateChecked() {
+        const view = root.graphView
+        legendState.checked = !!view && root.seriesNames().some(name => view.isSeriesVisible(name) === true)
+    }
+
+    onGraphViewChanged: scheduleCheckedUpdate()
+    onSeriesNameChanged: scheduleCheckedUpdate()
+    onSeriesPrefixChanged: scheduleCheckedUpdate()
+    Component.onCompleted: scheduleCheckedUpdate()
+
+    Connections {
+        target: root.graphView
+        function onVisibilityChanged() { root.scheduleCheckedUpdate() }
+    }
+
     readonly property color contentColor: Config.styling.textOnAccent
 
     checkable: false
