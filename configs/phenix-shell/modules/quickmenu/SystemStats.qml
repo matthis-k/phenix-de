@@ -463,7 +463,7 @@ DashboardPage {
 
                     Layout.fillWidth: true
                     graphView: cpuGraph
-                    seriesFilter: series => series.name.startsWith("core")
+                    seriesPrefix: "core"
                     accessibleLabel: qsTr("Toggle all CPU core graphs")
                     color: Config.colors.overlay2
 
