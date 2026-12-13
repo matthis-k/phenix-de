@@ -12,6 +12,8 @@ QtObject {
     function iconForTab(tab) {
         switch (tab) {
         case "overview": return "view-grid-symbolic";
+        case "displays": return "video-display-symbolic";
+        case "devices": return "computer-symbolic";
         case "audio": return AudioService.outputIconName;
         case "notifications": return NotificationCenter.doNotDisturbEnabled ? "notifications-disabled-symbolic" : "notifications-symbolic";
         case "bluetooth": return BluetoothService.iconName;

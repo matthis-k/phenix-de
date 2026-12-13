@@ -7,11 +7,14 @@ import Quickshell.Wayland
 import qs.animations as Animations
 import qs.services
 import qs.components
+import "connected" as Connected
 
 PanelWindow {
     id: root
 
     property var shellScreenState
+    Connected.DemoBackend { id: demoBackend }
+    Connected.Navigation { id: deviceNavigation; screenState: root.shellScreenState }
     readonly property string presentationMode: DashboardPresentation.mode
     readonly property bool detailed: DashboardPresentation.detailed
     readonly property var dashboardTabs: DashboardPresentation.tabOrder
@@ -144,6 +147,10 @@ PanelWindow {
             return energyPageComponent;
         case "stats":
             return statsPageComponent;
+        case "displays":
+            return displaysPageComponent;
+        case "devices":
+            return devicesPageComponent;
         default:
             return null;
         }
@@ -225,6 +232,16 @@ PanelWindow {
         }
     }
     readonly property real backdropOpacity: root.panelProgress * 0.22
+
+    Component {
+        id: displaysPageComponent
+        Connected.ConnectedPage { pageId: "displays"; backend: demoBackend; navigation: deviceNavigation }
+    }
+
+    Component {
+        id: devicesPageComponent
+        Connected.ConnectedPage { pageId: "devices"; backend: demoBackend; navigation: deviceNavigation }
+    }
 
     Component {
         id: overviewPageComponent
@@ -412,6 +429,8 @@ PanelWindow {
             enabled: root.shellScreenState !== null
 
             function onActiveTabChanged() {
+                if (deviceNavigation.current.tab !== root.shellScreenState.activeTab)
+                    deviceNavigation.reset(root.shellScreenState.activeTab);
                 const animate = root.shellScreenState.dashboardPhase === "open";
                 root.resetTabSwipe();
                 root.syncCurrentTab(animate);

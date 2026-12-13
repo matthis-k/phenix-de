@@ -15,6 +15,8 @@ Singleton {
         "notifications",
         "energy",
         "stats",
+        "displays",
+        "devices",
         "overview"
     ]
 
@@ -48,6 +50,8 @@ Singleton {
                 return Config.styling.critical;
             return Stats.cpuPercent >= 70 || Stats.memoryPercent >= 75
                 ? Config.styling.warning : Config.styling.text0;
+        case "displays":
+        case "devices": return Config.styling.primaryAccent;
         case "overview":
             if (NotificationCenter.hasCritical || (PowerService.hasBattery && PowerService.batteryPercent <= 10))
                 return Config.styling.critical;

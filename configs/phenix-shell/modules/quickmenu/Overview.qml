@@ -431,6 +431,25 @@ DashboardPage {
         }
     }
 
+    GridLayout {
+        Layout.fillWidth: true
+        columns: 2
+        columnSpacing: Config.spacing.inlineGap
+        uniformCellWidths: true
+        StatusTile {
+            label: qsTr("Displays")
+            targetTab: "displays"
+            glyph: "video-display-symbolic"
+            status: qsTr("Prototype")
+        }
+        StatusTile {
+            label: qsTr("Devices")
+            targetTab: "devices"
+            glyph: "computer-symbolic"
+            status: qsTr("Prototype")
+        }
+    }
+
     function sessionActionLayout() {
         return sessionActions.actionLayout();
     }
