@@ -236,9 +236,16 @@ with tempfile.TemporaryDirectory() as work:
                         return;
                     }
                     if (NetworkService.scanning) {
+                        if (++root.scanPhase > 15) {
+                            console.error("Wi-Fi scan did not exit after the mock backend completed");
+                            Qt.exit(1);
+                            return;
+                        }
                         settle.restart();
                         return;
                     }
+                    if (!DashboardPresentation.detailed && root.scanPhase >= 2)
+                        console.log("SCAN_PASS active scan returned to available networks");
                     const connected = root.named(item,""")
     if populated:
         template = template.replace('                    const scan = root.named(item, "bluetoothDiscoveryButton");',
