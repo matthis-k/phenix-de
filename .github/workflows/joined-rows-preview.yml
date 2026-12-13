@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
-          ref: 8aad9e4d65d198f34641e8bb271379c1b2ff9dfa
+          ref: aca24dc9145e554ac866a8c59c685473867e1db0
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
           ref: 54708ee660c881c51ae362476881b183ad926717
