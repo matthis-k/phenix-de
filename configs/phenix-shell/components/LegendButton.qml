@@ -24,8 +24,16 @@ ActionButton {
 
     // Graph delegates may be rebuilding while the visibility signal is emitted.
     // Read the settled graph once; don't read it inside a visual binding.
+    Timer {
+        id: refresh
+        interval: 0
+        repeat: false
+        onTriggered: root.updateChecked()
+    }
+
     function scheduleCheckedUpdate() {
-        Qt.callLater(root.updateChecked)
+        if (refresh)
+            refresh.restart()
     }
 
     function updateChecked() {
