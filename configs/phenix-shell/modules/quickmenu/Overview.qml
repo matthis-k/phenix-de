@@ -33,17 +33,16 @@ DashboardPage {
             screenState.openDashboard(tab);
     }
 
-    readonly property string connectionSummary: {
-        if (NetworkService.hasWiredConnection)
-            return qsTr("%1 connected").arg(NetworkService.wiredDeviceName);
-        if (NetworkService.connectedSsid)
-            return NetworkService.connectedSsid;
-        return NetworkService.wifiEnabled ? qsTr("Not connected") : qsTr("Off");
-    }
+    readonly property string wifiSummary: !NetworkService.networkingEnabled ? qsTr("Networking off")
+        : !NetworkService.wifiHardwareEnabled ? qsTr("Unavailable")
+        : !NetworkService.wifiEnabled ? qsTr("Off")
+        : NetworkService.connectedSsid || qsTr("Not connected")
 
     readonly property string bluetoothSummary: {
         if (!BluetoothService.available)
             return qsTr("Unavailable");
+        if (BluetoothService.blocked)
+            return qsTr("Blocked");
         if (!BluetoothService.enabled)
             return qsTr("Off");
         return BluetoothService.connectedCount > 0
@@ -363,9 +362,9 @@ DashboardPage {
             label: qsTr("Wi-Fi")
             targetTab: "wifi"
             glyph: NetworkService.wifiEnabled ? "network-wireless-symbolic" : "network-wireless-offline-symbolic"
-            status: root.connectionSummary
+            status: root.wifiSummary
             checked: NetworkService.wifiEnabled
-            switchAvailable: NetworkService.wifiHardwareEnabled
+            switchAvailable: NetworkService.networkingEnabled && NetworkService.wifiHardwareEnabled
             onToggleRequested: checked => NetworkService.setWifiEnabled(checked)
         }
 
@@ -386,7 +385,7 @@ DashboardPage {
             glyph: BluetoothService.enabled ? "bluetooth-symbolic" : "bluetooth-disabled-symbolic"
             status: root.bluetoothSummary
             checked: BluetoothService.enabled
-            switchAvailable: BluetoothService.available
+            switchAvailable: BluetoothService.available && !BluetoothService.blocked
             onToggleRequested: checked => BluetoothService.setEnabled(checked)
         }
 
@@ -396,7 +395,7 @@ DashboardPage {
             targetTab: "notifications"
             glyph: NotificationCenter.doNotDisturbEnabled ? "notifications-disabled-symbolic" : "notifications-symbolic"
             fallbackGlyph: "preferences-system-notifications-symbolic"
-            status: qsTr("%1 unread").arg(NotificationCenter.count)
+            status: qsTr("%1 active").arg(NotificationCenter.count)
             checked: NotificationCenter.doNotDisturbEnabled
             onToggleRequested: checked => NotificationCenter.setDoNotDisturb(checked)
         }
