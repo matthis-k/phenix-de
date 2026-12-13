@@ -31,6 +31,7 @@ DashboardPage {
     }
 
     SemanticRow {
+        visible: NotificationCenter.count > 0
         Layout.fillWidth: true
 
         InfoRow {

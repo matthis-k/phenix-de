@@ -25,7 +25,7 @@ DashboardPage {
     title: vpnView ? qsTr("NordVPN") : qsTr("Network")
     subtitle: {
         if (vpnView)
-            return VpnService.statusText;
+            return ""; // The VPN status/action row owns this state.
         if (!NetworkService.networkingEnabled)
             return qsTr("Networking is off");
         if (NetworkService.connecting)

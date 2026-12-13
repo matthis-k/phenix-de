@@ -22,6 +22,29 @@ devices = load(Path(device_fixture) / "components/tests/render-spacing.py")
 populated = scenario in ("wired-media", "portal-pressure")
 use_audio = scenario != "offline"
 source = devices if populated else renderer
+original_adapt = renderer.adapt_window
+
+def adapt_wallpaper(path, launcher=False):
+    original_adapt(path, launcher)
+    if launcher:
+        return
+    config = path.parents[2]
+    backdrop = config / "modules/background/Window.qml"
+    qml = renderer.replace_once(backdrop.read_text(), "PanelWindow {", "Rectangle {")
+    qml = renderer.replace_once(qml, "    focusable: false\n", "")
+    qml = renderer.replace_once(qml, "            source: Config.wallpaper",
+                                '            source: Qt.resolvedUrl("../../assets/frontal-phenix-wallpaper.svg")')
+    qml = re.sub(r"\n    (?:anchors|Component\.onCompleted) \{.*?\n    \}\n", "\n", qml, flags=re.DOTALL)
+    backdrop.write_text(qml)
+    # Reserve the same top strip as the production window does on Wayland.
+    source = path.read_text().replace("        anchors.top: parent.top\n        anchors.bottom: parent.bottom\n        anchors.right: parent.right\n        width: root.targetWidth",
+                                      "        anchors.top: parent.top\n        anchors.topMargin: 36\n        anchors.bottom: parent.bottom\n        anchors.right: parent.right\n        width: root.targetWidth")
+    path.write_text(source)
+    bar = config / "modules/bar/HyprlandWidget.qml"
+    raw = bar.read_text().replace("property bool onlyForScreen: true", "property bool onlyForScreen: false")
+    raw = raw.replace("HyprlandService.workspacesForScreen(screen, HyprlandService.revision)",
+                      '[{id: 1, name: "1", toplevels: []}, {id: 2, name: "2", toplevels: []}, {id: 3, name: "3", toplevels: []}]')
+    bar.write_text(raw)
 original_add = source.add_preview_data
 
 def set_text(config, path, before, after):
@@ -61,6 +84,7 @@ def seed(config, temp):
             assert n == 1, key
         raw = raw.replace("running: true\n        repeat: true","running: false\n        repeat: true")
         stats.write_text(raw)
+    cmd = cmd.replace('  monitor)', '  "dev wifi list --rescan yes") sleep 2;;\n  monitor)')
     nmcli.write_text(cmd)
     if populated:
         file = bin_dir / "nordvpn"
@@ -103,6 +127,7 @@ def seed(config, temp):
     return bin_dir
 
 renderer.add_preview_data = seed
+renderer.adapt_window = adapt_wallpaper
 if populated:
     renderer.add_preview_audio = devices.add_preview_audio
 
@@ -110,6 +135,88 @@ if populated:
 with tempfile.TemporaryDirectory() as work:
     shim = Path(work)
     template = (base / "components/tests/SpacingRender.qml.in").read_text()
+    template = template.replace('import "modules/quickmenu" as Dashboard',
+        'import "modules/quickmenu" as Dashboard\nimport "modules/background" as Background\nimport "modules/bar" as Bar')
+    template = template.replace("property int audioPhase: 0", "property int audioPhase: 0\n    property int scanPhase: 0\n    property int btPhase: 0")
+    template = template.replace("        function openDashboard(tab)", """        property bool barExpandedForDashboard: dashboardOpen
+        property int dashboardTransitionMs: Config.motion.medium
+        function isIndicatorActive(tab) { return dashboardOpen && activeTab === tab; }
+        function openDashboard(tab)""")
+    template = template.replace('        shellScreenState: state\n    }\n\n    Launcher.Launcher', """        shellScreenState: state
+        Background.Window { anchors.fill: parent; z: -2 }
+        Item {
+            anchors.top: parent.top
+            width: parent.width
+            height: 36
+            z: 2
+            Bar.Bar { screenState: state }
+        }
+    }
+
+    Launcher.Launcher""")
+    template = template.replace("    function findFeed(node)", """    function firstDevice(node) {
+        if (node.heading && node.heading.active && node.heading.title === "Travel Mouse")
+            return node;
+        for (const child of node.children || []) {
+            const found = firstDevice(child);
+            if (found) return found;
+        }
+        return null;
+    }
+
+    function findFeed(node)""")
+    if scenario == "wifi":
+        template = template.replace("                    const connected = root.named(item,",
+        """                    if (!DashboardPresentation.detailed && root.scanPhase === 0) {
+                        root.scanPhase++;
+                        input.mouseClick(scan, scan.width / 2, scan.height / 2, Qt.LeftButton, Qt.NoModifier, 5);
+                        settle.restart();
+                        return;
+                    }
+                    if (!DashboardPresentation.detailed && root.scanPhase === 1) {
+                        if (!NetworkService.scanning) {
+                            console.error("Expected scan in progress after clicking discovery");
+                            Qt.exit(1);
+                            return;
+                        }
+                        root.scanPhase++;
+                        item.grabToImage(result => {
+                            if (!result.saveToFile(root.out + "/08-wifi-scanning.png"))
+                                Qt.exit(1);
+                            else
+                                settle.restart();
+                        }, size);
+                        return;
+                    }
+                    if (NetworkService.scanning) {
+                        settle.restart();
+                        return;
+                    }
+                    const connected = root.named(item,""")
+    if populated:
+        template = template.replace('                    const scan = root.named(item, "bluetoothDiscoveryButton");',
+        """                    if (DashboardPresentation.detailed && root.btPhase < 2) {
+                        const device = root.firstDevice(item);
+                        if (!device) {
+                            console.error("Missing connected Bluetooth row");
+                            Qt.exit(1);
+                            return;
+                        }
+                        if (root.btPhase === 0) {
+                            root.btPhase++;
+                            const header = device.heading;
+                            input.mouseClick(header, 64, header.height / 2, Qt.LeftButton, Qt.NoModifier, 5);
+                            settle.restart();
+                            return;
+                        }
+                        if (!device.interactionExpanded || device.height < device.heading.height + 40) {
+                            console.error("Connected Bluetooth actions did not expand inside the card");
+                            Qt.exit(1);
+                            return;
+                        }
+                        root.btPhase++;
+                    }
+                    const scan = root.named(item, "bluetoothDiscoveryButton");""")
     if populated:
         template = template.replace("!scan || scan.enabled || scan.opacity >= 1 || scan.mapToItem(item, 0, 0).y > 160",
                                     "!scan || !scan.enabled || BluetoothService.connectedCount !== 2")

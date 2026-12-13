@@ -8,7 +8,7 @@ ActionButton {
 
     property var graphView: null
     property string seriesName: ""
-    property var seriesFilter: null
+    property string seriesPrefix: ""
     property string accessibleLabel: ""
     property int contentHorizontalPadding: Config.spacing.xs
     required property color color
@@ -45,8 +45,8 @@ ActionButton {
     function seriesNames() {
         if (!root.graphView)
             return [];
-        if (root.seriesFilter)
-            return root.graphView.seriesNames().filter(name => root.seriesFilter(root.graphView.series(name)));
+        if (root.seriesPrefix)
+            return root.graphView.seriesNames().filter(name => name.startsWith(root.seriesPrefix));
         return root.seriesName ? [root.seriesName] : [];
     }
 
