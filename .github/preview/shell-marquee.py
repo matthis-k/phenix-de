@@ -75,10 +75,10 @@ with tempfile.TemporaryDirectory() as work:
             row = row.parent;
         if (!row)
             return false;
-        input.mouseMove(item, 100, 100, 10);
+        waiter.mouseMove(item, 100, 100, 10);
         if (!waitUntil(() => !title.scrolling, 300))
             return false;
-        input.mouseMove(row, row.width / 2, row.height / 2, 10);
+        waiter.mouseMove(row, row.width / 2, row.height / 2, 10);
         if (!waitUntil(() => title.scrolling, 500))
             return false;
         const width = row.width;
@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory() as work:
             && renderRow(row, tab + "-end")
             && row.mapToItem(item, 0, 0).x === x && row.width === width
             && waitUntil(() => title.offset === 0, 1200);
-        input.mouseMove(item, 100, 100, 10);
+        waiter.mouseMove(item, 100, 100, 10);
         return completed && waitUntil(() => !title.scrolling && title.offset === 0, 500);
     }
 """)
