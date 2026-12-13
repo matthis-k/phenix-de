@@ -1,0 +1,48 @@
+name: Shell title marquee preview
+on:
+  pull_request:
+    branches: [fix/shared-shell-marquee]
+permissions:
+  contents: read
+jobs:
+  preview:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [wifi, bluetooth, media]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: 54708ee660c881c51ae362476881b183ad926717
+          path: preview-fixtures
+      - uses: cachix/install-nix-action@a49548c11d9846ad46ecc0115273879b045f001c
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            max-jobs = auto
+      - name: Replay Shell title motion
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          qs="$(nix build --no-link --print-out-paths .#quickshell)/bin/quickshell"
+          theme="$(nix build --no-link --print-out-paths --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.${builtins.currentSystem}.papirus-icon-theme')"
+          export QS_ICON_THEME=Papirus-Dark
+          export XDG_DATA_DIRS="$theme/share:/usr/local/share:/usr/share"
+          root="$PWD/configs/phenix-shell"
+          out="$RUNNER_TEMP/marquee"
+          if [[ "$SCENARIO" == media ]]; then
+            dbus-run-session -- python3 "$root/components/tests/render-mpris.py" "$out" --source "$root" --quickshell "$qs" --icon-root "$theme/share/icons" || { cat "$out/quickshell.log"; exit 1; }
+          else
+            dbus-run-session -- python3 .github/preview/shell-marquee.py "$root" "$PWD/preview-fixtures/configs/phenix-shell" "$SCENARIO" "$out" "$qs" "$theme/share/icons" || { cat "$out/quickshell.log"; exit 1; }
+          fi
+          cat "$out/quickshell.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: marquee-${{ matrix.scenario }}
+          path: ${{ runner.temp }}/marquee/
