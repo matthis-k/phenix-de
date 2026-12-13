@@ -91,6 +91,7 @@ ActionButton {
                 MarqueeLabel {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
+                    hoverTarget: root
                     motionEnabled: Config.behaviour.animation.enabled
                     text: root.title
                     textFormat: Text.PlainText

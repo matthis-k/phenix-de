@@ -68,21 +68,28 @@ with tempfile.TemporaryDirectory() as work:
 
     function checkMarquee(item, wanted, tab) {
         const title = marqueeAt(item, wanted);
-        if (!title || !title.scrolling || title.travel <= 0)
+        if (!title || title.travel <= 0)
             return false;
         let row = title.parent;
         while (row && row.title !== wanted)
             row = row.parent;
         if (!row)
             return false;
-        title.restart();
+        input.mouseMove(item, 100, 100, 10);
+        if (!waitUntil(() => !title.scrolling, 300))
+            return false;
+        input.mouseMove(row, row.width / 2, row.height / 2, 10);
+        if (!waitUntil(() => title.scrolling, 500))
+            return false;
         const width = row.width;
         const x = row.mapToItem(item, 0, 0).x;
-        return renderRow(row, tab + "-start") && title.offset === 0
+        const completed = renderRow(row, tab + "-start") && title.offset === 0
             && waitUntil(() => title.offset >= title.travel - 0.1, 12000)
             && renderRow(row, tab + "-end")
             && row.mapToItem(item, 0, 0).x === x && row.width === width
             && waitUntil(() => title.offset === 0, 1200);
+        input.mouseMove(item, 100, 100, 10);
+        return completed && waitUntil(() => !title.scrolling && title.offset === 0, 500);
     }
 """)
     anchor = '                if (root.tabs[index] === "wifi") {'

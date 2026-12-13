@@ -23,7 +23,9 @@ Item {
                     id: marquee
                     width: 110
                     y: 8
-                    font.pixelSize: 14
+                    autoplay: true
+                hoverTarget: parent
+                font.pixelSize: 14
                     font.family: "monospace"
                 }
                 Rectangle {
@@ -78,6 +80,25 @@ Item {
             panel.visible = false;
             title.width = 110;
             verify(!title.scrolling);
+        }
+
+        function test_hoverOnly() {
+            const panel = createTemporaryObject(fixture, scene);
+            const title = panel.marquee;
+            title.autoplay = false;
+            mouseMove(scene, 250, 70);
+            title.text = "Long name that should not move until the row is hovered";
+            verify(title.travel > 0);
+            verify(!title.scrolling);
+            compare(title.labelItem.elide, Text.ElideRight);
+            mouseMove(panel, 155, 16);
+            tryCompare(title, "scrolling", true);
+            compare(title.offset, 0);
+            tryVerify(() => title.offset > 0, 1700);
+            mouseMove(scene, 250, 70);
+            tryCompare(title, "scrolling", false);
+            compare(title.offset, 0);
+            compare(title.labelItem.elide, Text.ElideRight);
         }
 
         function test_rtlAndStyledText() {

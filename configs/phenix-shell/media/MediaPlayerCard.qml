@@ -308,6 +308,7 @@ Rectangle {
                         Shared.MarqueeLabel {
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
+                            autoplay: true
                             motionEnabled: root.monitoring && Config.behaviour.animation.enabled
                             labelObjectName: "mediaTrackTitle"
                             text: root.metadata(root.player?.trackTitle || qsTr("Unknown track"))
