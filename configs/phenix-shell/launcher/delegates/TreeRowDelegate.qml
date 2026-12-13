@@ -185,19 +185,21 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
 
-                Text {
+                MarqueeLabel {
                     id: treeTitle
                     text: root.buildHighlightedText(root.title, root.labelMatches)
                     color: Config.styling.text0
                     font.pixelSize: 13
                     font.bold: false
                     textFormat: root.labelMatches.length > 0 ? Text.StyledText : Text.PlainText
-                    elide: Text.ElideRight
-                    maximumLineCount: 1
+                    motionEnabled: root.current && Config.behaviour.animation.enabled
+                    Layout.minimumWidth: 0
                     Layout.fillWidth: true
 
                     Launcher.ClippedTextTooltip {
-                        label: treeTitle
+                        label: treeTitle.labelItem
+                        viewport: treeTitle
+                        clipped: treeTitle.travel > 0
                         plainText: root.title
                     }
                 }

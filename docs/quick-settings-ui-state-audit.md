@@ -16,3 +16,10 @@ Each view should give users a reason to be there. Overview answers “what can I
 Use QML `State` for mutually exclusive view presentation where multiple visual properties or a layout change are owned by a view. Derive conditions from backend state, not a second mutable copy. Ordinary values such as percentages and headings remain bindings.
 
 Offscreen screenshots exercise the shipped Qt layouts against controlled data, not physical devices or live external services. Treat unrendered action transitions as uncovered, even when their steady-state screen is present.
+
+Long names in device and location rows, the mixer, and media titles use the same
+single-line marquee. The start pauses, the text slides to reveal the end, and
+then it snaps back. The clipped viewport is limited to the label; neighboring
+icons, controls and status text stay in place. Static captions and metrics do
+not scroll. Launcher results use the same motion for the current result only.
+Short labels, offscreen rows and reduced-motion mode stay still.

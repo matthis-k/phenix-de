@@ -63,13 +63,14 @@ Item {
                 Layout.fillWidth: true
                 group: SemanticColumn.TextPair
 
-                Text {
+                MarqueeLabel {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    motionEnabled: Config.behaviour.animation.enabled
                     text: root.stream.name
                     color: Config.styling.text0
                     font.pixelSize: root.itemTextSize
                     font.bold: true
-                    elide: Text.ElideRight
                 }
 
                 Text {
