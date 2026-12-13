@@ -34,7 +34,7 @@ def adapt_wallpaper(path, launcher=False):
     qml = renderer.replace_once(qml, "    focusable: false\n", "")
     qml = renderer.replace_once(qml, "            source: Config.wallpaper",
                                 '            source: Qt.resolvedUrl("../../assets/frontal-phenix-wallpaper.svg")')
-    qml, sections = re.subn(r"(?ms)^    (?:anchors|Component\.onCompleted) \{\n.*?^    \}\n", "", qml)
+    qml, sections = re.subn(r"(?ms)^    (?:anchors|Component\.onCompleted:) \{\n.*?^    \}\n", "", qml)
     assert sections == 2, "expected both Wayland-only blocks"
     backdrop.write_text(qml)
     # Reserve the same top strip as the production window does on Wayland.
