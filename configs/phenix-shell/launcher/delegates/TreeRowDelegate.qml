@@ -192,7 +192,8 @@ Rectangle {
                     font.pixelSize: 13
                     font.bold: false
                     textFormat: root.labelMatches.length > 0 ? Text.StyledText : Text.PlainText
-                    motionEnabled: root.current && Config.behaviour.animation.enabled
+                    hoverTarget: root
+                    motionEnabled: Config.behaviour.animation.enabled
                     Layout.minimumWidth: 0
                     Layout.fillWidth: true
 

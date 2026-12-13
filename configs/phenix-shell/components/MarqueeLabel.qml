@@ -10,11 +10,13 @@ Item {
     property alias labelObjectName: label.objectName
     property alias labelItem: label
     property bool motionEnabled: true
+    property bool autoplay: false
+    property Item hoverTarget: root
 
     readonly property real naturalWidth: Math.ceil(label.implicitWidth)
     readonly property real travel: Math.max(0, naturalWidth - width)
     readonly property bool scrolling: motionEnabled && visible && width > 0
-        && travel > 0 && intersectsClippedAncestors()
+        && travel > 0 && (autoplay || hover.hovered) && intersectsClippedAncestors()
     readonly property real offset: motion.offset
     implicitWidth: naturalWidth
     implicitHeight: label.implicitHeight
@@ -51,6 +53,12 @@ Item {
     Component.onCompleted: {
         motion.ready = true;
         restart();
+    }
+
+    HoverHandler {
+        id: hover
+        parent: root.hoverTarget
+        enabled: !root.autoplay && root.motionEnabled && root.travel > 0
     }
 
     QtObject {

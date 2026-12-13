@@ -21,5 +21,6 @@ Long names in device and location rows, the mixer, and media titles use the same
 single-line marquee. The start pauses, the text slides to reveal the end, and
 then it snaps back. The clipped viewport is limited to the label; neighboring
 icons, controls and status text stay in place. Static captions and metrics do
-not scroll. Launcher results use the same motion for the current result only.
+not scroll. Only the hovered row or caption scrolls; media titles explicitly
+opt into autoplay. Leaving a hovered row restores its static ellipsis.
 Short labels, offscreen rows and reduced-motion mode stay still.
