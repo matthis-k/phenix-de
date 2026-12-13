@@ -9,9 +9,7 @@ DashboardPage {
 
     title: qsTr("Notifications")
     accentRole: "notifications"
-    subtitle: NotificationCenter.doNotDisturbEnabled
-        ? qsTr("Toasts paused")
-        : qsTr("Toasts enabled")
+    subtitle: NotificationCenter.doNotDisturbEnabled ? qsTr("Toasts paused") : ""
     fillHeight: true
     headerAccessory: Component {
         SemanticRow {
