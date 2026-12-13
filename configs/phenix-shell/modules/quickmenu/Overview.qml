@@ -234,9 +234,10 @@ DashboardPage {
             DetailLink {
                 label: level.label
                 targetTab: level.targetTab
-                Layout.minimumWidth: 89
-                Layout.preferredWidth: 89
-                Layout.maximumWidth: 89
+                padding: 0
+                Layout.minimumWidth: Layout.preferredWidth
+                Layout.preferredWidth: 104
+                Layout.maximumWidth: Layout.preferredWidth
             }
 
             StyledSlider {

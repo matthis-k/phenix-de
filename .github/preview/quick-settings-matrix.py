@@ -34,7 +34,8 @@ def adapt_wallpaper(path, launcher=False):
     qml = renderer.replace_once(qml, "    focusable: false\n", "")
     qml = renderer.replace_once(qml, "            source: Config.wallpaper",
                                 '            source: Qt.resolvedUrl("../../assets/frontal-phenix-wallpaper.svg")')
-    qml = re.sub(r"\n    (?:anchors|Component\.onCompleted) \{.*?\n    \}\n", "\n", qml, flags=re.DOTALL)
+    qml, sections = re.subn(r"(?ms)^    (?:anchors|Component\.onCompleted) \{\n.*?^    \}\n", "", qml)
+    assert sections == 2, "expected both Wayland-only blocks"
     backdrop.write_text(qml)
     # Reserve the same top strip as the production window does on Wayland.
     source = path.read_text().replace("        anchors.top: parent.top\n        anchors.bottom: parent.bottom\n        anchors.right: parent.right\n        width: root.targetWidth",
@@ -154,6 +155,52 @@ with tempfile.TemporaryDirectory() as work:
     }
 
     Launcher.Launcher""")
+    template = template.replace("    function findFeed(node)", """    function matching(node, predicate) {
+        if (node.visible && predicate(node))
+            return node;
+        for (const child of node.children || []) {
+            const found = matching(child, predicate);
+            if (found) return found;
+        }
+        return null;
+    }
+
+    function findFeed(node)""")
+    template = template.replace('                if (root.tabs[index] === "wifi") {',
+    """                if (root.tabs[index] === "overview" && Brightness.available) {
+                    const caption = root.matching(item, n => n.text === "Brightness" && n.truncated !== undefined
+                        && n.mapToItem(item, 0, 0).x >= 1528 && n.mapToItem(item, n.width, 0).x <= 1920);
+                    if (!caption || caption.truncated) {
+                        console.error("Overview must show the full Brightness label at the normal dashboard width");
+                        Qt.exit(1);
+                        return;
+                    }
+                }
+                if (root.tabs[index] === "wifi") {""")
+    template = template.replace("    property int audioPhase:", """    property int legendPhase: 0
+    property bool initialCores: false
+    property int audioPhase:""")
+    template = template.replace('                if (root.tabs[index] === "notifications") {',
+    """                if (root.tabs[index] === "stats" && DashboardPresentation.detailed && root.legendPhase < 3) {
+                    const legend = root.matching(item, n => n.seriesPrefix === "core");
+                    if (legend && legend.mapToItem(item, 0, 0).y + legend.height < item.height) {
+                        if (root.legendPhase === 0)
+                            root.initialCores = legend.effectiveChecked;
+                        if ((root.legendPhase === 1 && legend.effectiveChecked === root.initialCores)
+                             || (root.legendPhase === 2 && legend.effectiveChecked !== root.initialCores)) {
+                            console.error("CPU cores legend failed to follow the current graph visibility");
+                            Qt.exit(1);
+                            return;
+                        }
+                        if (++root.legendPhase < 3) {
+                            input.mouseClick(legend, legend.width / 2, legend.height / 2, Qt.LeftButton, Qt.NoModifier, 5);
+                            settle.restart();
+                            return;
+                        }
+                        console.log("STATS_PASS CPU cores legend tracks visibility after toggling twice");
+                    }
+                }
+                if (root.tabs[index] === "notifications") {""")
     template = template.replace("    function findFeed(node)", """    function firstDevice(node) {
         if (node.heading && node.heading.active && node.heading.title === "Travel Mouse")
             return node;
