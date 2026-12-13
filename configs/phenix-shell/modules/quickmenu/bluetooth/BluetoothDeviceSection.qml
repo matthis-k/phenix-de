@@ -11,7 +11,6 @@ DashboardSection {
     property var devices: []
     property QtObject interactionState: null
     property string emptyText: qsTr("No Bluetooth devices")
-    property var tabSwipeTarget: null
     property int contentWidth: 320
     property int itemSpacing: Config.spacing.itemStack
     property int rowHeight: 36
@@ -22,26 +21,9 @@ DashboardSection {
     property int iconTextGap: Config.spacing.rowContentGap
     property int horizontalPadding: Config.spacing.rowInset
     property int verticalPadding: Config.spacing.itemStack
-    property bool scroll: false
-
-    Layout.fillWidth: true
-    Layout.fillHeight: root.scroll
-    Layout.minimumHeight: root.scroll ? 120 : implicitHeight
-    Layout.preferredHeight: root.scroll ? 120 : implicitHeight
-    fillBodyHeight: root.scroll
-
-    DashboardScrollArea {
-        Layout.fillWidth: true
-        Layout.fillHeight: root.scroll
-        visible: root.scroll
-        contentSpacing: root.itemSpacing
-        tabSwipeTarget: root.tabSwipeTarget
-
-        BluetoothDeviceListContent {}
-    }
 
     BluetoothDeviceListContent {
-        visible: !root.scroll
+        Layout.fillWidth: true
     }
 
     component BluetoothDeviceListContent: ColumnLayout {
