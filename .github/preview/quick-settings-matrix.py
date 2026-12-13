@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Preview-only fixtures. Product Quick Settings pages are not replaced."""
 import importlib.util
-import os
 from pathlib import Path
 import re
 import sys
@@ -93,6 +92,8 @@ def seed(config, temp):
         property bool canGoPrevious: true
         property bool canPlay: true
         property bool canPause: true
+        property bool canTogglePlaying: true
+        readonly property bool isPlaying: playbackState === MprisPlaybackState.Playing
         property bool shuffleSupported: true
         property bool shuffle: false
         property bool loopSupported: true
