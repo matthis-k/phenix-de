@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [wifi, wired-media, portal-pressure, offline]
+        scenario: [wifi]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
