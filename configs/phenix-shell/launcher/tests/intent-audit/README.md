@@ -14,7 +14,9 @@ python3 launcher/tests/typing/run-typing-offscreen.py .
 ```
 
 
-`pending-migration-cases.json` preserves the most recent questionnaire decisions
-for Screenshot, Audio, Power, Files, Web and Calculator. It is a migration
-specification, not a passing test report. Add executable replay assertions as
-each backend is ported; do not replace earlier agreed fixtures silently.
+`pending-migration-cases.json` preserves the 15 follow-up questionnaire scenarios
+for Screenshot, Audio, Power, Files, Web and Calculator. The `verifiedBy`
+entries point to their executable assertions. The file lookup cases use
+synthetic completion and the action cases use recorders; do not treat them
+as live compositor, filesystem or device verification. Keep the earlier
+`agreed-cases.json` fixtures append-only.

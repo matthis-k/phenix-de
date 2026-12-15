@@ -97,6 +97,7 @@ Item {
 
     Backends.FilesBackend {
         id: filesBackend
+        applicationEntries: root.applicationEntries
         launchApplication: root.requestLaunch
         backendId: "files"
         controller: root.controller

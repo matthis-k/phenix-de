@@ -73,8 +73,8 @@ function resolve(entries, raw, browsing) {
 
     // "open" is an app intent only if the residual name/role resolves.
     // Unknown text stays intact for the caller's ordinary fallback.
-    if (terms.startsWith("open ")) {
-        const requested = owners(entries, terms.slice(5), false);
+    if (terms.startsWith("open ") || terms.startsWith("web ")) {
+        const requested = owners(entries, terms.slice(terms.indexOf(" ") + 1), false);
         if (requested.strength >= 4)
             return { mode: "apps", entries: requested.matches, browse: browsing,
                 exactName: requested.strength === 5 };

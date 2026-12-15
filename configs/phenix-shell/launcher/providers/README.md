@@ -116,8 +116,11 @@ the Quickshell subprocess adapter needs a packaged runtime smoke test.
    guarded shutdown. Wi-Fi, VPN, Bluetooth, and other system aliases still
    use their existing backend strategies. Guarded shutdown remains on the
    first-party confirmation route and is not exposed to v1 extension dispatch.
-4. Unify cross-provider comparison before admitting extensions to unscoped
-   search; migrate Files and Web only with the agreed fallback cases.
+4. Files and Web use typed query intents. The cross-provider arbiter handles
+   explicit Web cues, direct web addresses, and app/file ties before display
+   limits. An exact app title submits a narrow, local collision check to the
+   Files provider; explicit file scopes remain independent. Third-party
+   extensions are still opt-in and explicitly scoped in v1.
 5. Add value controls or trusted previews once a second real consumer needs
    each. They are not promised by this v1 API.
 

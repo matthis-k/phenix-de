@@ -47,6 +47,10 @@ Singleton {
                     : true;
             },
 
+            pendingExactFileCheck: function(raw) {
+                return typeof source.pendingExactFileCheck === "function" && source.pendingExactFileCheck(raw);
+            },
+
             rootNode: function(query, context) {
                 return source.rootNode(query, context);
             },

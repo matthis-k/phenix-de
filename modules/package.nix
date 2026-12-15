@@ -13,7 +13,9 @@
       shellSources = builtins.path {
         name = "phenix-shell-sources";
         path = ../configs/phenix-shell;
-        filter = path: type: !(type == "regular" && builtins.baseNameOf path == ".qmlls.ini")
+        filter =
+          path: type:
+          !(type == "regular" && builtins.baseNameOf path == ".qmlls.ini")
           && path != "${toString ../configs/phenix-shell}/style/Phenix/Style";
       };
       shellConfig = pkgs.runCommand "phenix-shell-config" { } ''
@@ -258,9 +260,11 @@
         ++ waylandTools.packages;
       };
 
-      phenixControlsStyle = pkgs.kdePackages.callPackage ../configs/phenix-shell/style/controls-package.nix {
-        phenix-qml-style = phenixStyle;
-      };
+      phenixControlsStyle =
+        pkgs.kdePackages.callPackage ../configs/phenix-shell/style/controls-package.nix
+          {
+            phenix-qml-style = phenixStyle;
+          };
 
       phenixStyleTest = pkgs.writeShellApplication {
         name = "phenix-qml-style-test";

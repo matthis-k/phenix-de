@@ -33,7 +33,7 @@ TestCase {
     B.CalculatorBackend { controller: session; id: calc }
     B.WebSearchBackend { controller: session; id: web }
     B.WorkerTestBackend { controller: session; id: worker }
-    B.FilesBackend { controller: session; id: files; searchRoot: "/tmp/intent-fixture" }
+    B.FilesBackend { controller: session; id: files; searchRoot: "/tmp/intent-fixture"; applicationEntries: apps.applicationEntries }
     B.BackendsBackend { controller: session; id: help; describedBackends: test.backends }
     readonly property var backends: [actions, apps, wifi, calc, web, worker, files, help]
     QtObject { id: session; property var routingTree: Routes.makeTree(); function searchOptions(){return {};} }
@@ -161,6 +161,67 @@ TestCase {
         simulatedRuntime.confirmationSatisfied = confirm;
         const row = response.rows[0];
         return systemExecutor.execute({ kind: "activate", args: { action: "default" } }, row);
+    }
+
+    function seedFileResults(query, paths, error = "") {
+        files.pendingCompositeQuery = "";
+        files.compositeQuery = query;
+        files.applyStreamUpdate({ op:"reset", error, items: paths.map(path => files.resultForPath(path, 0)) });
+    }
+
+    function test_global_exact_app_and_file_choice() {
+        const previous = apps.applicationEntries;
+        apps.applicationEntries = previous.concat([{ id: "notes.desktop", name: "Notes" }]);
+        try {
+            files.pendingCompositeQuery = "notes";
+            verify(files.pendingExactFileCheck("notes"), JSON.stringify(files.exactAppNames));
+            const pending = search("notes").rows;
+            compare(pending[0].source, "desktop");
+            verify(pending[0].metadata.explicitSelection);
+            seedFileResults("notes", ["/tmp/intent-fixture/Notes.pdf", "/tmp/intent-fixture/Notes old.pdf"]);
+            const rows = search("notes").rows;
+            compare(rows.map(row => row.source).sort(), ["desktop", "files"]);
+            compare(rows.find(row => row.source === "files").title, "Notes.pdf");
+            verify(rows.every(row => row.metadata.explicitSelection));
+        } finally {
+            files.pendingCompositeQuery = "";
+            files.compositeQuery = "";
+            files.applyStreamUpdate({ op:"clear" });
+            apps.applicationEntries = previous;
+        }
+    }
+
+    function test_file_anchor_and_completed_empty() {
+        const filter = "~/Documents notes";
+        const command = files.buildCommand(filter);
+        compare(command.slice(-2), ["notes", "/tmp/intent-fixture/Documents"]);
+        try {
+            seedFileResults(filter, ["/tmp/intent-fixture/Documents/Notes.pdf", "/tmp/intent-fixture/Notes.pdf"]);
+            const rows = search(filter).rows;
+            compare(rows.map(row => row.actions[0].payload.path), ["/tmp/intent-fixture/Documents/Notes.pdf"]);
+            seedFileResults("@file nothing-matches", []);
+            const empty = search("@file nothing-matches");
+            compare(empty.rows.map(row => [row.source, row.title, row.selectable]), [["files", "No files found", false]]);
+            seedFileResults("@file nothing-matches", [], "search-failed");
+            compare(search("@file nothing-matches").rows[0].title, "File search unavailable");
+        } finally {
+            files.pendingCompositeQuery = "";
+            files.compositeQuery = "";
+            files.applyStreamUpdate({ op:"clear" });
+        }
+    }
+
+    function test_web_cue_is_not_scope_and_address_opens() {
+        const blended = search("web firefox").rows;
+        compare(blended.map(row => row.source).sort(), ["desktop", "web"]);
+        verify(blended.every(row => row.metadata.explicitSelection));
+        compare(blended.find(row => row.source === "web").actions[0].payload.query, "firefox");
+        const explicit = search("@web firefox").rows;
+        compare(explicit.map(row => row.source), ["web"]);
+        const address = search("example.com").rows[0];
+        compare(address.actions[0].id, "open-address");
+        compare(address.actions[0].payload, { query:"example.com", mode:"address" });
+        compare(search("@web example.com").rows[0].actions[0].id, "search");
     }
 
     function test_system_capture_default_and_explicit_pick() {

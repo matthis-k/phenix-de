@@ -12,11 +12,13 @@ let
     if config.stylix.polarity == "light" then config.stylix.icons.light else config.stylix.icons.dark;
   useDevConfig = config.phenix.devMode or false;
   marquee = config.phenix.de.shell.marquee;
-  marqueeEnvironment = lib.mapAttrs (_: toString) (lib.filterAttrs (_: value: value != null) {
-    PHENIX_MARQUEE_START_PAUSE_MS = marquee.startPauseMs;
-    PHENIX_MARQUEE_END_PAUSE_MS = marquee.endPauseMs;
-    PHENIX_MARQUEE_PIXELS_PER_SECOND = marquee.pixelsPerSecond;
-  });
+  marqueeEnvironment = lib.mapAttrs (_: toString) (
+    lib.filterAttrs (_: value: value != null) {
+      PHENIX_MARQUEE_START_PAUSE_MS = marquee.startPauseMs;
+      PHENIX_MARQUEE_END_PAUSE_MS = marquee.endPauseMs;
+      PHENIX_MARQUEE_PIXELS_PER_SECOND = marquee.pixelsPerSecond;
+    }
+  );
 in
 {
   options.phenix.de.shell = {
@@ -72,7 +74,8 @@ in
       QS_ICON_THEME = iconThemeName;
       PHENIX_STATUS_INDICATOR_STYLE = config.phenix.de.shell.statusIndicatorStyle;
       PHENIX_TRAY_NATIVE_ACTIONS = if config.phenix.de.shell.trayNativeActions then "1" else "0";
-    } // marqueeEnvironment;
+    }
+    // marqueeEnvironment;
 
     systemd.user.services.phenix-shell = {
       Unit = {
