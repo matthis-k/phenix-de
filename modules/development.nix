@@ -209,10 +209,12 @@
                     qmltestrunner -import ${pkgs.kdePackages.qtdeclarative}/${pkgs.kdePackages.qtbase.qtQmlPrefix} \
                       -input configs/phenix-shell/style/tests/tst_DisclosureClip.qml
                   QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-                    qmltestrunner -import configs/phenix-shell/style \
+                    qmltestrunner -import ${pkgs.kdePackages.qtdeclarative}/${pkgs.kdePackages.qtbase.qtQmlPrefix} \
+                      -import configs/phenix-shell/style \
                       -input configs/phenix-shell/style/tests/tst_SharedMenus.qml
                   QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-                    qmltestrunner -import configs/phenix-shell/style \
+                    qmltestrunner -import ${pkgs.kdePackages.qtdeclarative}/${pkgs.kdePackages.qtbase.qtQmlPrefix} \
+                      -import configs/phenix-shell/style \
                       -input configs/phenix-shell/style/tests/tst_ThemeBinding.qml
                   tray_preview="$(mktemp -d)"
                   trap 'rm -rf "$tray_preview"' EXIT

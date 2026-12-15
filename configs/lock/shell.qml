@@ -380,7 +380,7 @@ ShellRoot {
                             id: media
                             Layout.fillWidth: true
                             Layout.preferredHeight: root.shellTheme.controlHeight + root.shellTheme.layout.lg
-                            visible: sessionLock.secure && !!player?.trackTitle
+                            visible: sessionLock.secure && !!media.playback?.source?.trackTitle
                             compact: true
                             monitoring: visible
                             allowDetails: false
