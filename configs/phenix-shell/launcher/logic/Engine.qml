@@ -59,11 +59,18 @@ Singleton {
         if (!rows || !rows.length || ctx.directive.active)
             return rows;
 
-        var hasNonFallback = rows.some(function(row) { return row.source !== "web"; });
+        // A declared full settings intent makes incidental partial matches
+        // irrelevant. Keep an exact app title in case this is also its name.
+        if (rows.some(row => row.metadata?.exactNavigation || row.metadata?.exactSystemIntent))
+            return rows.filter(row => row.metadata?.exactNavigation || row.metadata?.exactSystemIntent || row.metadata?.exactAppName);
+
+        var hasNonFallback = rows.some(function(row) {
+            return row.source !== "web" && !row.metadata?.fallbackCompanion;
+        });
         if (!hasNonFallback)
             return rows;
 
-        return rows.filter(function(row) { return row.source !== "web"; });
+        return rows.filter(function(row) { return row.source !== "web" && !row.metadata?.fallbackCompanion; });
     }
 
     function buildRowsFromShaped(shapedResult, state, ctx) {
