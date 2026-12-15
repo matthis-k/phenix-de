@@ -17,11 +17,20 @@ Item {
         controlHeight: 28
         density: "compact"
     }
+    property bool hasMedia: false
+
     UI.AuthSidebar {
         id: sidebar
         timeText: "16:42"
         dateText: "Sunday, 14 December 2026"
         heading: "Sign in"
+        media: [
+            Item {
+                id: mediaCard
+                implicitHeight: 44
+                visible: hasMedia
+            }
+        ]
         fields: [
             UI.PasswordField {
                 id: password
@@ -36,6 +45,15 @@ Item {
     TestCase {
         name: "DesktopThemeBinding"
         when: windowShown
+        function test_optionalMediaCanAppearAndDisappear() {
+            tryCompare(mediaCard.parent, "implicitHeight", 0)
+            verify(!mediaCard.visible)
+            hasMedia = true
+            tryCompare(mediaCard, "visible", true)
+            tryCompare(mediaCard.parent, "implicitHeight", 44)
+            hasMedia = false
+            tryCompare(mediaCard.parent, "implicitHeight", 0)
+        }
         function test_oneProfileDrivesFormsAndShellControls() {
             compare(sidebar.radius, 0)
             compare(password.theme.blue, machineColors.accent)

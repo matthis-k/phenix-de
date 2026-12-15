@@ -98,16 +98,19 @@ Surface {
                 Layout.fillWidth: true
                 Layout.bottomMargin: root.sideInset
                 metrics: root.theme.layout
+                group: SemanticColumn.Flush
 
                 SemanticColumn {
                     id: extras
                     Layout.fillWidth: true
-                    visible: implicitHeight > 0
+                    // Keep the container visible so its layout can measure newly visible children.
                     metrics: root.theme.layout
                 }
 
                 Rectangle {
                     Layout.fillWidth: true
+                    Layout.topMargin: extras.implicitHeight > 0 ? root.theme.layout.gap("content") : 0
+                    Layout.bottomMargin: root.theme.layout.gap("content")
                     implicitHeight: 1
                     color: root.theme.surface0
                 }
