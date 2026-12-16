@@ -9,8 +9,7 @@ import Quickshell.Io
 import qs.services
 
 Singleton {
-    readonly property var tracer: Logger.scope("service.config", { category: "service" })
-    readonly property var prof: Profiler.scope("service.config", { category: "service" })
+    // Logger and Profiler consume Config. Do not initialize them from Config itself.
     id: root
 
     PhenixTheme { id: sharedTheme }
