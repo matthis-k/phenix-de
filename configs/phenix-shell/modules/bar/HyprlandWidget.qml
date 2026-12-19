@@ -36,6 +36,13 @@ Item {
         required property var modelData
         property var workspace: modelData
         property bool appeared: false
+        readonly property var spatialOrder: HyprlandService.spatialToplevels(workspace)
+
+        SnapshotListModel {
+            id: sortedWindows
+            items: spatialOrder
+            keyOf: window => String(window?.address ?? "")
+        }
 
         implicitHeight: root.height
         implicitWidth: ws.implicitWidth + toplevels.implicitWidth
@@ -96,7 +103,7 @@ Item {
             spacing: 0
 
             Repeater {
-                model: workspace.toplevels
+                model: sortedWindows.model
                 delegate: TopLevel {}
             }
         }
@@ -104,8 +111,8 @@ Item {
 
     component TopLevel: ActionButton {
         id: tl
-        required property HyprlandToplevel modelData
-        property HyprlandToplevel toplevel: modelData
+        required property var payload
+        property HyprlandToplevel toplevel: payload
         property bool appeared: false
         property DesktopEntry entry: {
             DesktopEntries.applications?.values;

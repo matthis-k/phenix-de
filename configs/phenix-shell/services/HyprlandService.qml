@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.services
+import "HyprlandToplevelOrder.js" as ToplevelOrder
 
 Singleton {
     id: root
@@ -24,6 +25,20 @@ Singleton {
 
     property int revision: 0
 
+    Timer {
+        id: geometryRefresh
+        interval: 80
+        onTriggered: root.refreshGeometry()
+    }
+
+    Timer {
+        id: geometrySweep
+        interval: 500
+        repeat: true
+        running: root.toplevels.length > 1
+        onTriggered: root.refreshGeometry()
+    }
+
     function refresh(): void {
         root.tracer.info("refresh");
         Hyprland.refreshMonitors();
@@ -32,8 +47,16 @@ Singleton {
         root.revision++;
     }
 
+    function refreshGeometry(): void {
+        Hyprland.refreshToplevels();
+    }
+
     Connections {
         target: Hyprland
+        function onRawEvent(event) {
+            if (!geometryRefresh.running)
+                geometryRefresh.start();
+        }
         function onFocusedWorkspaceChanged() { root.revision++; }
         function onFocusedMonitorChanged() { root.revision++; }
         function onActiveToplevelChanged() { root.revision++; }
@@ -207,6 +230,10 @@ Singleton {
             return [];
         }
         return root.toplevelsForWorkspace(workspace, root.defaultToplevelOrder);
+    }
+
+    function spatialToplevels(workspace: var): var {
+        return ToplevelOrder.spatialToplevels(workspace?.toplevels ?? []);
     }
 
     function orderedColumnMajor(workspace: var): var {
