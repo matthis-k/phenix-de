@@ -49,10 +49,45 @@ Item {
         }
     }
 
+    // Same-workspace rearrangements need not emit a Hyprland IPC event.
+    // Poll snapshots once per bar on the focused monitor only.
+    Timer {
+        interval: 500
+        repeat: true
+        running: root.visible && (!root.monitor || root.monitor === Hyprland.focusedMonitor)
+        onTriggered: Hyprland.refreshToplevels()
+    }
+
     component WorkspaceOverview: Item {
         required property var modelData
         property var workspace: modelData
         property bool appeared: false
+        property var sortedWindows: []
+        readonly property var spatialOrder: {
+            const windows = Array.from(workspace.toplevels.values ?? workspace.toplevels);
+            const entries = windows.map(window => ({
+                window: window,
+                position: window.lastIpcObject?.at ?? []
+            }));
+            entries.sort((a, b) => {
+                const ax = a.position[0] ?? Number.MAX_SAFE_INTEGER;
+                const bx = b.position[0] ?? Number.MAX_SAFE_INTEGER;
+                const ay = a.position[1] ?? Number.MAX_SAFE_INTEGER;
+                const by = b.position[1] ?? Number.MAX_SAFE_INTEGER;
+                return ax - bx || ay - by
+                    || String(a.window.address).localeCompare(String(b.window.address));
+            });
+            return entries.map(entry => entry.window);
+        }
+
+        function syncSpatialOrder() {
+            const next = spatialOrder;
+            if (next.length !== sortedWindows.length
+                    || next.some((window, index) => window !== sortedWindows[index]))
+                sortedWindows = next;
+        }
+
+        onSpatialOrderChanged: syncSpatialOrder()
 
         implicitHeight: root.height
         implicitWidth: ws.implicitWidth + toplevels.implicitWidth
@@ -67,7 +102,10 @@ Item {
         Animations.RevealBehavior on opacity {
         }
 
-        Component.onCompleted: appeared = true
+        Component.onCompleted: {
+            appeared = true;
+            syncSpatialOrder();
+        }
 
         ActionButton {
             id: ws
@@ -113,22 +151,7 @@ Item {
             spacing: 0
 
             Repeater {
-                model: {
-                    const windows = Array.from(workspace.toplevels.values ?? workspace.toplevels);
-                    const entries = windows.map(window => ({
-                        window: window,
-                        position: window.lastIpcObject?.at ?? []
-                    }));
-                    entries.sort((a, b) => {
-                        const ax = a.position[0] ?? Number.MAX_SAFE_INTEGER;
-                        const bx = b.position[0] ?? Number.MAX_SAFE_INTEGER;
-                        const ay = a.position[1] ?? Number.MAX_SAFE_INTEGER;
-                        const by = b.position[1] ?? Number.MAX_SAFE_INTEGER;
-                        return ax - bx || ay - by
-                            || String(a.window.address).localeCompare(String(b.window.address));
-                    });
-                    return entries.map(entry => entry.window);
-                }
+                model: sortedWindows
                 delegate: TopLevel {}
             }
         }
