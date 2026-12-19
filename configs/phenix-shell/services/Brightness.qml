@@ -22,6 +22,8 @@ Singleton {
     property string currentOperationTarget: ""
     property bool currentOperationRunning: false
     property string currentOperationLastError: ""
+    property bool _setterActive: false
+    property int _pendingPercent: -1
 
     readonly property var operation: ({
         kind: currentOperationKind,
@@ -110,7 +112,7 @@ Singleton {
             return;
         }
 
-        currentValue = current;
+        currentValue = root._setterActive || root._pendingPercent >= 0 ? root.currentValue : current;
         maxValue = max;
         available = true;
         root.tracer.debug("brightnessProbed", function() { return { current: current, max: max, percent: root.percent } });
@@ -130,15 +132,40 @@ Singleton {
     function setPercent(targetPercent) {
         if (!available) {
             root.tracer.warn("setPercent.unavailable");
-            return;
+            return false;
         }
 
         const clamped = Math.max(0, Math.min(100, Math.round(targetPercent)));
-        root.tracer.info("setPercent", function() { return { target: clamped } });
+        root.tracer.info("setPercent", function() { return { target: clamped, pending: root._pendingPercent, active: root._setterActive }; });
+        if (root.maxValue > 0)
+            root.currentValue = Math.round((clamped / 100) * root.maxValue);
         beginOperation("set-brightness", `${clamped}%`);
+        if (root._setterActive) {
+            root._pendingPercent = clamped;
+            return true;
+        }
+        root._startSetter(clamped);
+        return true;
+    }
+
+    function _startSetter(percent) {
+        root._setterActive = true;
+        root._pendingPercent = -1;
         setter.exec({
-            command: ["brightnessctl", "-q", "-n2", "-c", "backlight", "set", `${clamped}%`]
+            command: ["brightnessctl", "-q", "-n2", "-c", "backlight", "set", `${percent}%`]
         });
+    }
+
+    function _completeSetter(exitCode) {
+        root._setterActive = false;
+        if (root._pendingPercent >= 0) {
+            const next = root._pendingPercent;
+            root._pendingPercent = -1;
+            beginOperation("set-brightness", `${next}%`);
+            root._startSetter(next);
+            return;
+        }
+        root.finishOperation(exitCode === 0, `set brightness failed (${exitCode})`);
         refreshDelay.restart();
     }
 
@@ -182,8 +209,7 @@ Singleton {
     Process {
         id: setter
         function onExited(exitCode) {
-            root.finishOperation(exitCode === 0, `set brightness failed (${exitCode})`);
-            refreshDelay.restart();
+            root._completeSetter(exitCode);
         }
     }
 
