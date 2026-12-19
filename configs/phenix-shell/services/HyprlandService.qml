@@ -32,8 +32,18 @@ Singleton {
         root.revision++;
     }
 
+    Timer {
+        id: geometryRefresh
+        interval: 80
+        onTriggered: Hyprland.refreshToplevels()
+    }
+
     Connections {
         target: Hyprland
+        function onRawEvent(event) {
+            if (!geometryRefresh.running)
+                geometryRefresh.start();
+        }
         function onFocusedWorkspaceChanged() { root.revision++; }
         function onFocusedMonitorChanged() { root.revision++; }
         function onActiveToplevelChanged() { root.revision++; }
@@ -208,6 +218,24 @@ Singleton {
         }
         return root.toplevelsForWorkspace(workspace, root.defaultToplevelOrder);
     }
+
+    function spatialToplevels(workspace: var): var {
+        const windows = Array.from(workspace.toplevels.values ?? workspace.toplevels);
+        const entries = windows.map(window => ({
+            window: window,
+            position: window.lastIpcObject?.at ?? []
+        }));
+        entries.sort((a, b) => {
+            const ax = a.position[0] ?? Number.MAX_SAFE_INTEGER;
+            const bx = b.position[0] ?? Number.MAX_SAFE_INTEGER;
+            const ay = a.position[1] ?? Number.MAX_SAFE_INTEGER;
+            const by = b.position[1] ?? Number.MAX_SAFE_INTEGER;
+            return ax - bx || ay - by
+                || String(a.window.address).localeCompare(String(b.window.address));
+        });
+        return entries.map(entry => entry.window);
+    }
+
 
     function orderedColumnMajor(workspace: var): var {
         const tiled = [];
