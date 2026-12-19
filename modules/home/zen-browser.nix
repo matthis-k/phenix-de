@@ -203,7 +203,7 @@ in
         "browser.download.useDownloadDir" = false;
         "browser.urlbar.showFullURL" = true;
         "browser.urlbar.trimURLs" = false;
-        "extensions.autoDisableScopes" = 0;
+        "extensions.autoDisableScopes" = 14;
         "extensions.pocket.enabled" = false;
         "general.autoScroll" = true;
         "media.ffmpeg.vaapi.enabled" = true;
