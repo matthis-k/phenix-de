@@ -32,6 +32,23 @@ Item {
         }
     }
 
+    // IPC geometry is a snapshot; coalesce layout-related refresh requests.
+    Timer {
+        id: geometryRefresh
+        interval: 80
+        onTriggered: Hyprland.refreshToplevels()
+    }
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (["openwindow", "closewindow", "movewindow", "movewindowv2",
+                 "activewindowv2", "workspacev2", "changefloatingmode",
+                 "fullscreen", "layout"].includes(event.name))
+                geometryRefresh.restart();
+        }
+    }
+
     component WorkspaceOverview: Item {
         required property var modelData
         property var workspace: modelData
@@ -96,7 +113,22 @@ Item {
             spacing: 0
 
             Repeater {
-                model: workspace.toplevels
+                model: {
+                    const windows = Array.from(workspace.toplevels.values ?? workspace.toplevels);
+                    const entries = windows.map(window => ({
+                        window: window,
+                        position: window.lastIpcObject?.at ?? []
+                    }));
+                    entries.sort((a, b) => {
+                        const ax = a.position[0] ?? Number.MAX_SAFE_INTEGER;
+                        const bx = b.position[0] ?? Number.MAX_SAFE_INTEGER;
+                        const ay = a.position[1] ?? Number.MAX_SAFE_INTEGER;
+                        const by = b.position[1] ?? Number.MAX_SAFE_INTEGER;
+                        return ax - bx || ay - by
+                            || String(a.window.address).localeCompare(String(b.window.address));
+                    });
+                    return entries.map(entry => entry.window);
+                }
                 delegate: TopLevel {}
             }
         }
