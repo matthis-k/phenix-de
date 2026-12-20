@@ -17,6 +17,15 @@ QtObject {
         && viewport.contentHeight + viewport.topMargin + viewport.bottomMargin > viewport.height
     readonly property bool canScroll: scrollingAllowed && (horizontalOverflow || verticalOverflow)
 
+    // Wayland reports finger scrolling as pixel deltas followed by ScrollEnd.
+    // Preserve native input and hand off only an actual high-resolution gesture.
+    property TouchpadMomentum touchpadMomentum: TouchpadMomentum {
+        viewport: root.viewport
+        horizontal: root.direction === Flickable.HorizontalFlick
+            || (root.horizontalOverflow && !root.verticalOverflow)
+        enabled: root.canScroll && String(Qt.platform.pluginName).startsWith("wayland")
+    }
+
     property Binding interactionBinding: Binding {
         target: root.viewport
         property: "interactive"

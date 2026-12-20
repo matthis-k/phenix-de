@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import ".." as Shell
+import "../ScrollVelocity.js" as Velocity
 
 Item {
     id: scene
@@ -55,6 +56,41 @@ Item {
                     implicitHeight: scrollView.naturalHeight
                 }
             }
+        }
+
+        Component {
+            id: momentumFixture
+
+            Flickable {
+                id: flick
+                width: 200
+                height: 120
+                contentWidth: width
+                contentHeight: 4000
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                flickDeceleration: 1600
+                maximumFlickVelocity: 2500
+                property alias momentum: momentum
+
+                Shell.TouchpadMomentum {
+                    id: momentum
+                    viewport: flick
+                    enabled: true
+                }
+            }
+        }
+
+        function feedFastGesture(view, time) {
+            const m = view.momentum
+            const initial = view.contentY
+            m.observeWheel(Qt.ScrollBegin, 0, 0, 0, 0, time)
+            m.observeWheel(Qt.ScrollUpdate, 0, -20, 0, -20, time + 10)
+            m.recordPosition(initial + 20, time + 10)
+            m.observeWheel(Qt.ScrollUpdate, 0, -25, 0, -25, time + 30)
+            m.recordPosition(initial + 45, time + 30)
+            m.observeWheel(Qt.ScrollUpdate, 0, -25, 0, -25, time + 50)
+            m.recordPosition(initial + 70, time + 50)
         }
 
         function test_fitThresholdAndWheel() {
@@ -168,6 +204,81 @@ Item {
             compare(view.contentY, view.originY)
             view.scrollingAllowed = true
             tryCompare(view, "interactive", true)
+        }
+
+        function test_touchpadVelocityThresholdAndReversal() {
+            let history = Velocity.record([], 0, 0)
+            history = Velocity.record(history, 2, 20)
+            history = Velocity.record(history, 4, 40)
+            compare(Velocity.releaseVelocity(history, 40, 2500), 0)
+
+            history = Velocity.record([], 0, 0)
+            history = Velocity.record(history, 30, 20)
+            history = Velocity.record(history, 65, 40)
+            verify(Velocity.releaseVelocity(history, 45, 2500) > 1000)
+            compare(Velocity.releaseVelocity(history, 140, 2500), 0)
+
+            history = Velocity.record(history, 40, 60)
+            history = Velocity.record(history, 15, 80)
+            verify(Velocity.releaseVelocity(history, 85, 2500) < -1000)
+            compare(Velocity.releaseVelocity(history, 80, 500), -500)
+        }
+
+        function test_touchpadReleaseAndReengagement() {
+            const view = createTemporaryObject(momentumFixture, scene)
+            verify(view !== null)
+            view.contentY = 300
+            feedFastGesture(view, 1000)
+            view.momentum.finish(1055)
+            tryVerify(() => view.contentY > 300)
+            verify(view.flicking)
+            const position = view.contentY
+
+            view.momentum.observeWheel(Qt.ScrollUpdate, 0, -10, 0, -10, 1100)
+            tryCompare(view, "flicking", false)
+            const stopped = view.contentY
+            wait(100)
+            verify(Math.abs(view.contentY - stopped) <= 1)
+            verify(stopped >= position)
+            view.momentum.finish(1200)
+            verify(!view.flicking)
+        }
+
+        function test_touchpadSuppressesDuplicateAndUnconsumedInput() {
+            const view = createTemporaryObject(momentumFixture, scene)
+            verify(view !== null)
+            view.contentY = 300
+
+            feedFastGesture(view, 1000)
+            view.momentum.observeWheel(Qt.ScrollMomentum, 0, -10, 0, -10, 1060)
+            view.momentum.finish(1080)
+            wait(100)
+            verify(!view.flicking)
+            compare(view.contentY, 300)
+
+            // An angle-only wheel or scrolling consumed by an inner control
+            // may be observed, but must never launch this viewport's flick.
+            view.momentum.observeWheel(Qt.NoScrollPhase, 0, 0, 0, -120, 2000)
+            view.momentum.recordPosition(500, 2020)
+            view.momentum.finish(2025)
+            view.momentum.observeWheel(Qt.ScrollUpdate, 0, -30, 0, -30, 3000)
+            view.momentum.observeWheel(Qt.ScrollUpdate, 0, -40, 0, -40, 3020)
+            view.momentum.finish(3025)
+            wait(100)
+            verify(!view.flicking)
+            compare(view.contentY, 300)
+        }
+
+        function test_touchpadQueuedReleaseCancelledByNewGesture() {
+            const view = createTemporaryObject(momentumFixture, scene)
+            verify(view !== null)
+            view.contentY = 300
+            feedFastGesture(view, 1000)
+            view.momentum.finish(1055)
+            view.momentum.observeWheel(Qt.ScrollUpdate, 0, -10, 0, -10, 1060)
+            wait(100)
+            verify(!view.flicking)
+            compare(view.contentY, 300)
         }
     }
 }
