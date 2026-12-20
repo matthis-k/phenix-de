@@ -63,6 +63,9 @@ ShellRoot {
                 if (!tray.expanded) tray.expanded = true;
                 const button = root.named(tray, "trayApp:phenix-tray-regression");
                 if (!button?.hasMenu || tray.reveal < button.width) return;
+                // Programmatic opening has no seat-input serial for an xdg_popup grab.
+                // Keep the real Wayland positioner, but use an ungrabbed test popup.
+                popup.grabFocus = false;
                 root.phase = 1;
                 // Exercise the same opening path as the real tray's click handler.
                 tray.openMenu(button, button.modelData);
@@ -87,6 +90,9 @@ ShellRoot {
         running: true
         onTriggered: root.fail("Timed out in phase " + root.phase + " after " + root.completed + " cycles"
             + "; popup=" + !!root.popupWindow() + "; items=" + tray.trayItems.map(item => item.id).join(",")
-            + "; expanded=" + tray.expanded + "; reveal=" + tray.reveal)
+            + "; expanded=" + tray.expanded + "; reveal=" + tray.reveal
+            + "; selected=" + !!tray.selectedButton + "; visible=" + root.popupWindow()?.visible
+            + "; size=" + root.popupWindow()?.width + "x" + root.popupWindow()?.height
+            + "; action=" + !!root.named(root.popupWindow()?.contentItem, "trayMenu:Fixture action"))
     }
 }
