@@ -225,6 +225,8 @@
                   tray_preview="$(mktemp -d)"
                   trap 'rm -rf "$tray_preview"' EXIT
                   qs_package="$(nix build --no-link --print-out-paths .#quickshell)"
+                  dbus-run-session --config-file=${pkgs.dbus}/share/dbus-1/session.conf -- \
+                    python3 configs/phenix-shell/tests/tray-dbus.py "$qs_package/bin/quickshell"
                   python3 configs/phenix-shell/components/tests/render-tray.py "$tray_preview" \
                     --quickshell "$qs_package/bin/quickshell"
                 '';
