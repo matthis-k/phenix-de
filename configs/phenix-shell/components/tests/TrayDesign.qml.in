@@ -42,6 +42,11 @@ ShellRoot {
         function scroll(delta, horizontal) { scrolled(delta, horizontal); }
     }
 
+    Component {
+        id: projectEntry
+        FakeEntry {}
+    }
+
     FakeApp {
         id: syncthing
         appId: "syncthing"
@@ -78,8 +83,13 @@ ShellRoot {
                     ]
                 },
                 FakeEntry {
+                    id: folders
                     text: "Folders"
                     entries: [FakeEntry { text: "Projects" }]
+                    Component.onCompleted: {
+                        for (let i = 1; i <= 40; ++i)
+                            entries.push(projectEntry.createObject(folders, {text: "Project " + i}));
+                    }
                 },
                 FakeEntry { isSeparator: true },
                 FakeEntry { text: "Paused"; buttonType: QsMenuButtonType.CheckBox; onTriggered: root.triggerCount++ },
@@ -116,6 +126,10 @@ ShellRoot {
     readonly property string edge: Quickshell.env("PHENIX_TRAY_EDGE")
     readonly property int expectedDirection: edge === "right" ? -1 : 1
     property int originalMenuX: -1
+    property int originalAnchorX: -1
+    property rect originalPopupRect
+    property int originalMenuY: -1
+    property bool collapsedDuringSiblingSwap: false
     property int wideCapacity: 0
     readonly property string out: Quickshell.env("PHENIX_SPACING_OUT")
     readonly property var names: ["01-collapsed", "02-inline-icons", "03-no-menu-click", "04-app-menu", "05-device-cascade",
@@ -301,8 +315,27 @@ ShellRoot {
             if (position.x < 0 || position.x + panel.width > scene.width
                 || position.y < 0 || position.y + panel.height > scene.height)
                 return "Tray UI extends beyond the window";
-            if (step === 3) originalMenuX = named("trayTitle:0")?.mapToItem(null, 0, 0).x ?? -1;
+            if (step === 3) {
+                originalMenuX = named("trayTitle:0")?.mapToItem(null, 0, 0).x ?? -1;
+                originalAnchorX = panel.popupAnchorX;
+                originalMenuY = named("trayTitle:0")?.mapToItem(null, 0, 0).y ?? -1;
+                const popup = named("trayPopup");
+                originalPopupRect = Qt.rect(popup.x, popup.y, popup.width, popup.height);
+                panel.visibleCountChanged.connect(() => {
+                    if (root.step === 7 && panel.visibleCount !== 2)
+                        root.collapsedDuringSiblingSwap = true;
+                });
+            }
             if (step >= 4 && step <= 8) {
+                if (panel.popupAnchorX !== originalAnchorX) return "Native popup anchor moved across cascades";
+                const popup = named("trayPopup");
+                if (popup.x !== originalPopupRect.x || popup.y !== originalPopupRect.y
+                    || popup.width !== originalPopupRect.width || popup.height !== originalPopupRect.height)
+                    return "Native popup envelope changed across cascades";
+                const rootTitle = named("trayTitle:0");
+                if (rootTitle && rootTitle.mapToItem(null, 0, 0).y !== originalMenuY)
+                    return "Root column moved vertically across cascades";
+                if (collapsedDuringSiblingSwap) return "Sibling replacement transiently collapsed the popup";
                 const first = named("trayTitle:0")?.mapToItem(null, 0, 0).x;
                 const second = named("trayTitle:1")?.mapToItem(null, 0, 0).x;
                 if (first !== undefined) {
@@ -364,8 +397,19 @@ ShellRoot {
         if (step === 5 && (!named("trayMenu:Synchronize on metered networks")?.menuCheckable
             || named("trayMenu:Synchronize on metered networks")?.checkMark !== "✓"))
             return "Deep submenu checkbox missing";
-        if (step === 6 && (!named("trayMenu:Projects") || named("trayMenu:Pause synchronization")))
-            return "Hovering a sibling did not replace only the downstream branch";
+        if (step === 6) {
+            if (!named("trayMenu:Projects") || named("trayMenu:Pause synchronization"))
+                return "Hovering a sibling did not replace only the downstream branch";
+            const limit = scene.height - tray.height - 16;
+            const page = panel.pages[1];
+            const level = walk(page, item => item.naturalHeight !== undefined && item.menuHandle === page.menuHandle);
+            if (panel.maximumHeight !== limit || page.height !== limit || page.height <= 420)
+                return "Long submenu failed to use the available screen height";
+            if (!level || level.contentItem.contentHeight <= level.contentItem.height)
+                return "Overflowing submenu is not scrollable";
+            if (panel.pages[0].height >= limit)
+                return "Short parent menu did not remain compact";
+        }
         if (step === 9 && (named("trayMenu:Devices") || !named("trayMenu:Pause synchronization")))
             return "Narrow fallback did not keep the active submenu";
         if (step === 10 && (!named("trayMenu:Workstation")?.activeFocus || named("trayMenu:Pause synchronization")))
