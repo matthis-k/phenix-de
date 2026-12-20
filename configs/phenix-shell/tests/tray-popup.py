@@ -108,6 +108,8 @@ async def main(quickshell, source):
         )
         bus = await MessageBus().connect()
         menu = Menu()
+        service = "org.phenix.TrayRegression"
+        await bus.request_name(service)
         bus.export("/StatusNotifierItem", Item())
         bus.export("/Menu", menu)
         try:
@@ -115,8 +117,11 @@ async def main(quickshell, source):
                 try:
                     xml = await bus.introspect("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher")
                     watcher = bus.get_proxy_object("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher", xml)
-                    await watcher.get_interface("org.kde.StatusNotifierWatcher").call_register_status_notifier_item(
-                        "/StatusNotifierItem")
+                    interface = watcher.get_interface("org.kde.StatusNotifierWatcher")
+                    await interface.call_register_status_notifier_item(service)
+                    registered = await interface.get_registered_status_notifier_items()
+                    if service + "/StatusNotifierItem" not in registered:
+                        raise RuntimeError(f"Fixture missing from watcher: {registered}")
                     break
                 except DBusError:
                     await asyncio.sleep(0.1)

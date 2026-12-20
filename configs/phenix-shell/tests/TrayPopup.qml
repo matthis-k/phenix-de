@@ -18,7 +18,7 @@ ShellRoot {
             screenState: null
             width: implicitWidth
             height: parent.height
-            expanded: true
+            expanded: false
             nativeActions: false
         }
     }
@@ -34,7 +34,7 @@ ShellRoot {
     }
 
     function popupWindow() {
-        for (const object of tray.data) {
+        for (const object of tray.resources) {
             if (object.objectName === "trayPopup") return object;
         }
         return null;
@@ -57,6 +57,10 @@ ShellRoot {
                 return root.fail("Non-positive popup size: " + popup.implicitWidth + "x" + popup.implicitHeight);
 
             if (root.phase === 0) {
+                // TrayIndicator collapses when the watcher initially has no items.
+                // Expand only after the actual SNI fixture has registered.
+                if (!tray.trayItems.some(item => item.id === "phenix-tray-regression")) return;
+                if (!tray.expanded) tray.expanded = true;
                 const button = root.named(tray, "trayApp:phenix-tray-regression");
                 if (!button?.hasMenu || tray.reveal < button.width) return;
                 root.phase = 1;
@@ -81,6 +85,8 @@ ShellRoot {
     Timer {
         interval: 15000
         running: true
-        onTriggered: root.fail("Timed out in phase " + root.phase + " after " + root.completed + " cycles")
+        onTriggered: root.fail("Timed out in phase " + root.phase + " after " + root.completed + " cycles"
+            + "; popup=" + !!root.popupWindow() + "; items=" + tray.trayItems.map(item => item.id).join(",")
+            + "; expanded=" + tray.expanded + "; reveal=" + tray.reveal)
     }
 }
