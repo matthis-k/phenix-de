@@ -15,6 +15,8 @@ QtObject {
     property int _generation: 0
     property real _lastInputTime: -1
     property var _history: []
+    property bool _completed: false
+    property WheelHandler observer: null
 
     function position() {
         return horizontal ? viewport.contentX : viewport.contentY
@@ -25,8 +27,11 @@ QtObject {
         _tracking = false
         _lastInputTime = -1
         _history = []
-        if (_syntheticFlick && viewport)
-            viewport.cancelFlick()
+        if (_syntheticFlick) {
+            const previousViewport = observer ? observer.parent : viewport
+            if (previousViewport)
+                previousViewport.cancelFlick()
+        }
         _syntheticFlick = false
     }
 
@@ -108,17 +113,48 @@ QtObject {
     onEnabledChanged: if (!enabled) abort()
     onHorizontalChanged: abort()
 
-    property WheelHandler observer: WheelHandler {
-        parent: root.viewport
-        target: null
-        blocking: false
-        orientation: root.horizontal ? Qt.Horizontal : Qt.Vertical
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        acceptedModifiers: Qt.NoModifier
-        enabled: root.enabled && root.viewport !== null
-        onWheel: event => root.observeWheel(event.phase, event.pixelDelta.x, event.pixelDelta.y,
-            event.angleDelta.x, event.angleDelta.y, Date.now())
-        onActiveChanged: if (!active) root.finish(Date.now())
+    // A PointerHandler must be constructed with a visual Item as its QObject
+    // parent. Reparenting a handler declared in a QtObject can cause Qt to
+    // treat that non-visual old parent as a QQuickItem.
+    function releaseObserver() {
+        const previous = observer
+        observer = null
+        if (previous) {
+            previous.enabled = false
+            previous.destroy()
+        }
+    }
+
+    function attachObserver() {
+        abort()
+        releaseObserver()
+        if (viewport)
+            observer = observerFactory.createObject(viewport)
+    }
+
+    onViewportChanged: if (_completed) attachObserver()
+    Component.onCompleted: {
+        _completed = true
+        attachObserver()
+    }
+    Component.onDestruction: {
+        _completed = false
+        abort()
+        releaseObserver()
+    }
+
+    readonly property Component observerFactory: Component {
+        WheelHandler {
+            target: null
+            blocking: false
+            orientation: root.horizontal ? Qt.Horizontal : Qt.Vertical
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            acceptedModifiers: Qt.NoModifier
+            enabled: root.enabled && root.viewport !== null
+            onWheel: event => root.observeWheel(event.phase, event.pixelDelta.x, event.pixelDelta.y,
+                event.angleDelta.x, event.angleDelta.y, Date.now())
+            onActiveChanged: if (!active) root.finish(Date.now())
+        }
     }
 
     property Connections movement: Connections {

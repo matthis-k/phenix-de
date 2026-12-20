@@ -224,6 +224,26 @@ Item {
             compare(Velocity.releaseVelocity(history, 80, 500), -500)
         }
 
+        function test_touchpadObserverOwnedByVisualViewport() {
+            const view = createTemporaryObject(momentumFixture, scene)
+            verify(view !== null)
+            const m = view.momentum
+            tryVerify(() => m.observer !== null)
+            compare(m.observer.parent, view)
+            compare(m.observer.target, null)
+            compare(m.observer.blocking, false)
+
+            m.enabled = false
+            tryCompare(m.observer, "enabled", false)
+            const replacement = createTemporaryObject(flickableFixture, scene)
+            verify(replacement !== null)
+            m.viewport = replacement
+            tryVerify(() => m.observer !== null && m.observer.parent === replacement)
+            compare(m.observer.parent, replacement)
+            m.enabled = true
+            tryCompare(m.observer, "enabled", true)
+        }
+
         function test_touchpadReleaseAndReengagement() {
             const view = createTemporaryObject(momentumFixture, scene)
             verify(view !== null)
