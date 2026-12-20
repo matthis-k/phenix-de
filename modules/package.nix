@@ -63,7 +63,6 @@
             ./patches/quickshell-pam-worker.patch
             ./patches/quickshell-notification-expiry.patch
             ./patches/quickshell-notification-action-token.patch
-            ./patches/quickshell-dbusmenu-reparent.patch
           ];
           src = pkgs.fetchFromGitea {
             domain = "git.outfoxxed.me";

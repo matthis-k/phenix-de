@@ -289,8 +289,11 @@ Item {
 
         visible: !!root.selectedButton && menu.visibleCount > 0
         color: "transparent"
-        implicitWidth: menu.implicitWidth
-        implicitHeight: menu.implicitHeight
+        objectName: "trayPopup"
+        // The layout is briefly empty as pages are created or destroyed.
+        // xdg_positioner.set_size rejects zero dimensions even during a resize.
+        implicitWidth: Math.max(1, Math.ceil(menu.implicitWidth))
+        implicitHeight: Math.max(1, Math.ceil(menu.implicitHeight))
         anchor.item: root.Window.window?.contentItem ?? null
         anchor.rect.x: menu.popupX
         anchor.rect.y: Math.max(0, (root.Window.window?.height ?? root.height) - 1)

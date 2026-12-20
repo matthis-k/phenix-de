@@ -27,10 +27,10 @@ still menu-only. With native actions enabled, right click opens an exported
 menu, while an item marked menu-only still opens with left click. Phenix does
 not attempt to restyle menus the app draws itself.
 
-The shell-runtime gate also registers a real StatusNotifierItem on a private
-D-Bus session and exercises moving a live menu item between submenus, triggering
-it, and reordering the menu. This complements the simulated tray UI replay;
-it does not replace testing actual third-party applets.
+The shell-runtime test also opens the actual tray PopupWindow under headless
+Wayland using a delayed D-Bus menu provider. It checks positive popup dimensions
+and repeated open/action/close cycles; the UI replay alone substitutes an
+in-window item and cannot detect Wayland protocol errors.
 
 ## Wayland launch focus
 

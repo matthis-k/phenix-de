@@ -192,9 +192,10 @@
                   bash tools/test-session-tools.sh
                   PHENIX_TEST_DESKTOP_DBUS=1 dbus-run-session --config-file=${pkgs.dbus}/share/dbus-1/session.conf -- \
                     python3 tools/test-desktop-launch.py "$shell_package/bin/phenix-desktop-launch"
-                  dbus-run-session --config-file=${pkgs.dbus}/share/dbus-1/session.conf -- \
-                    bash configs/phenix-shell/tests/run-headless-overview.sh "$shell_package"
                   release_config="$(nix build --no-link --print-out-paths .#phenix-shell-config)"
+                  qs_package="$(nix build --no-link --print-out-paths .#quickshell)"
+                  dbus-run-session --config-file=${pkgs.dbus}/share/dbus-1/session.conf -- \
+                    bash configs/phenix-shell/tests/run-headless-overview.sh "$shell_package" "$qs_package" "$release_config"
                   profiled_config="$(nix build --no-link --print-out-paths .#phenix-shell-config-profiled)"
                   for component in ProfilerStore ProfilerClock ProfilerStats; do
                     test ! -e "$release_config/services/$component.qml"
@@ -224,9 +225,6 @@
                       -input configs/phenix-shell/components/tests/tst_ClockFormat.qml
                   tray_preview="$(mktemp -d)"
                   trap 'rm -rf "$tray_preview"' EXIT
-                  qs_package="$(nix build --no-link --print-out-paths .#quickshell)"
-                  dbus-run-session --config-file=${pkgs.dbus}/share/dbus-1/session.conf -- \
-                    python3 configs/phenix-shell/tests/tray-dbus.py "$qs_package/bin/quickshell"
                   python3 configs/phenix-shell/components/tests/render-tray.py "$tray_preview" \
                     --quickshell "$qs_package/bin/quickshell"
                 '';
