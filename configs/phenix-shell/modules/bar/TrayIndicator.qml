@@ -295,7 +295,9 @@ Item {
         implicitWidth: Math.max(1, Math.ceil(menu.implicitWidth))
         implicitHeight: Math.max(1, Math.ceil(menu.implicitHeight))
         anchor.item: root.Window.window?.contentItem ?? null
-        anchor.rect.x: menu.popupX
+        // Width changes must expand towards the children, never move the root.
+        anchor.rect.x: menu.popupAnchorX
+        anchor.gravity: Edges.Bottom | (menu.direction < 0 ? Edges.Left : Edges.Right)
         anchor.rect.y: Math.max(0, (root.Window.window?.height ?? root.height) - 1)
         anchor.margins.top: -Config.spacing.xxs
         anchor.adjustment: PopupAdjustment.Slide

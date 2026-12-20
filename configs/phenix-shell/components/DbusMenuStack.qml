@@ -28,7 +28,8 @@ FocusScope {
     readonly property int preferredDirection: rightSlots > 0 ? 1 : leftSlots > 0 ? -1 : 0
     readonly property int direction: cascadeDirection ?? preferredDirection
     readonly property int capacity: 1 + (direction > 0 ? rightSlots : direction < 0 ? leftSlots : 0)
-    readonly property int popupX: rootX - (direction < 0 ? Math.max(0, visibleCount - 1) * stride : 0)
+    // Anchor the outside edge of the root column, not the changing popup origin.
+    readonly property int popupAnchorX: Math.round(rootX + (direction < 0 ? columnWidth : 0))
     property var pages: []
     readonly property int foremost: pages.length - 1
     readonly property int firstVisible: Math.max(0, foremost - capacity + 1)
@@ -42,15 +43,17 @@ FocusScope {
         return height;
     }
 
-    function trim(last) {
+    function replaceBranch(last, replacement = null) {
         const discarded = pages.slice(last + 1);
-        pages = pages.slice(0, last + 1);
+        const retained = pages.slice(0, last + 1);
+        // Publish the replacement in one update: no transient smaller popup.
+        pages = replacement ? retained.concat(replacement) : retained;
         for (let i = discarded.length - 1; i >= 0; --i)
             discarded[i].destroy();
     }
 
     function resetMenu() {
-        trim(-1);
+        replaceBranch(-1);
         cascadeDirection = null;
     }
 
@@ -67,7 +70,6 @@ FocusScope {
         }
         if (level >= 0 && cascadeDirection === null)
             cascadeDirection = preferredDirection;
-        trim(level);
         const page = menuPage.createObject(root, {
             playingIndex: level + 1,
             menuHandle: handle,
@@ -75,7 +77,7 @@ FocusScope {
             relativeY: relativeY
         });
         if (page) {
-            pages = pages.concat(page);
+            replaceBranch(level, page);
             if (byKey) page.focusFirst();
             else page.focusBack();
         }
@@ -87,7 +89,7 @@ FocusScope {
             return;
         }
         const previousChild = pages[level]?.menuHandle;
-        trim(level - 1);
+        replaceBranch(level - 1);
         if (!pages[foremost]?.focusEntry(previousChild))
             focusTop();
     }
@@ -215,7 +217,7 @@ FocusScope {
                     const last = playingIndex - 1;
                     Qt.callLater(() => {
                         if (root.pages.includes(page)) {
-                            root.trim(last);
+                            root.replaceBranch(last);
                             root.focusTop();
                         }
                     });

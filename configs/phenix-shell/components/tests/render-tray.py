@@ -22,7 +22,7 @@ def stage(config, icon_root):
         z: 9
         width: implicitWidth
         height: implicitHeight
-        x: menu.popupX
+        x: menu.popupAnchorX - (menu.direction < 0 ? width : 0)
         y: root.mapToItem(parent, 0, root.height + Config.spacing.xxs).y
         property var screen: parent""")
     qml = replace(qml, '        color: "transparent"\n', "")
