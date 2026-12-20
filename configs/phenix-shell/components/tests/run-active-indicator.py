@@ -10,6 +10,7 @@ import tempfile
 here = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--qmltestrunner", default="qmltestrunner")
+parser.add_argument("--qt-import-path", help="Qt QML modules (needed for Nix's unwrapped runner)")
 args = parser.parse_args()
 with tempfile.TemporaryDirectory(prefix="phenix-marker-") as directory:
     root = Path(directory)
@@ -40,8 +41,11 @@ QtObject {
     for name in ("ActiveIndicator.qml", "JoinedSurface.qml"):
         shutil.copyfile(here.parent / name, components / name)
     shutil.copyfile(here / "tst_ActiveIndicator.qml", tests / "tst_ActiveIndicator.qml")
+    imports = ["-import", directory]
+    if args.qt_import_path:
+        imports += ["-import", args.qt_import_path]
     subprocess.run(
-        [args.qmltestrunner, "-import", directory, "-input", str(tests / "tst_ActiveIndicator.qml")],
+        [args.qmltestrunner, *imports, "-input", str(tests / "tst_ActiveIndicator.qml")],
         check=True,
         env=dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software"),
     )
