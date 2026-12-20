@@ -23,13 +23,15 @@ FocusScope {
         maximumWidth - edgeInset - columnWidth)))
     readonly property int rightSlots: Math.max(0, Math.floor((maximumWidth - edgeInset - rootX - columnWidth) / stride))
     readonly property int leftSlots: Math.max(0, Math.floor((rootX - edgeInset) / stride))
-    // Latch the side at the first descent; siblings and deeper levels never flip it.
+    // Latch the side on open; the native popup envelope stays put for the session.
     property var cascadeDirection: null
     readonly property int preferredDirection: rightSlots > 0 ? 1 : leftSlots > 0 ? -1 : 0
     readonly property int direction: cascadeDirection ?? preferredDirection
     readonly property int capacity: 1 + (direction > 0 ? rightSlots : direction < 0 ? leftSlots : 0)
-    // Anchor the outside edge of the root column, not the changing popup origin.
-    readonly property int popupAnchorX: Math.round(rootX + (direction < 0 ? columnWidth : 0))
+    // Reserve room once for every column that fits on the chosen side.
+    // The visible stack grows inside this envelope without resizing an xdg_popup.
+    readonly property int popupWidth: Math.max(1, Math.ceil(capacity * stride - gutter))
+    readonly property int popupAnchorX: Math.round(rootX + (direction < 0 ? columnWidth - popupWidth : 0))
     property var pages: []
     readonly property int foremost: pages.length - 1
     readonly property int firstVisible: Math.max(0, foremost - capacity + 1)
@@ -59,6 +61,7 @@ FocusScope {
 
     function openMenu(handle, title, relativeY = 0) {
         resetMenu();
+        cascadeDirection = preferredDirection;
         openSubmenu(-1, handle, title, relativeY);
     }
 
@@ -68,8 +71,6 @@ FocusScope {
             if (byKey) pages[level + 1].focusFirst();
             return;
         }
-        if (level >= 0 && cascadeDirection === null)
-            cascadeDirection = preferredDirection;
         const page = menuPage.createObject(root, {
             playingIndex: level + 1,
             menuHandle: handle,

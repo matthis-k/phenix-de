@@ -290,14 +290,14 @@ Item {
         visible: !!root.selectedButton && menu.visibleCount > 0
         color: "transparent"
         objectName: "trayPopup"
-        // The layout is briefly empty as pages are created or destroyed.
-        // xdg_positioner.set_size rejects zero dimensions even during a resize.
-        implicitWidth: Math.max(1, Math.ceil(menu.implicitWidth))
-        implicitHeight: Math.max(1, Math.ceil(menu.implicitHeight))
+        // A mapped xdg_popup must not follow the changing menu stack size.
+        // Reserve the available cascade envelope; only the visible stack takes input.
+        implicitWidth: menu.popupWidth
+        implicitHeight: Math.max(1, menu.maximumHeight)
+        mask: Region { item: menu }
         anchor.item: root.Window.window?.contentItem ?? null
-        // Width changes must expand towards the children, never move the root.
         anchor.rect.x: menu.popupAnchorX
-        anchor.gravity: Edges.Bottom | (menu.direction < 0 ? Edges.Left : Edges.Right)
+        anchor.gravity: Edges.Bottom | Edges.Right
         anchor.rect.y: Math.max(0, (root.Window.window?.height ?? root.height) - 1)
         anchor.margins.top: -Config.spacing.xxs
         anchor.adjustment: PopupAdjustment.Slide
@@ -307,7 +307,9 @@ Item {
 
         DbusMenuStack {
             id: menu
-            anchors.fill: parent
+            width: implicitWidth
+            height: implicitHeight
+            x: direction < 0 ? parent.width - width : 0
             objectName: "trayPanel"
             menuOpen: !!root.selectedButton
             maximumWidth: root.Window.window?.width ?? 304
