@@ -229,7 +229,8 @@ Item {
             verify(view !== null)
             const m = view.momentum
             tryVerify(() => m.observer !== null)
-            compare(m.observer.parent, view)
+            // Flickable may redirect its visual children to contentItem.
+            verify(m.observer.parent === view || m.observer.parent === view.contentItem)
             compare(m.observer.target, null)
             compare(m.observer.blocking, false)
 
@@ -238,8 +239,8 @@ Item {
             const replacement = createTemporaryObject(flickableFixture, scene)
             verify(replacement !== null)
             m.viewport = replacement
-            tryVerify(() => m.observer !== null && m.observer.parent === replacement)
-            compare(m.observer.parent, replacement)
+            tryVerify(() => m.observer !== null
+                && (m.observer.parent === replacement || m.observer.parent === replacement.contentItem))
             m.enabled = true
             tryCompare(m.observer, "enabled", true)
         }
@@ -262,6 +263,23 @@ Item {
             verify(stopped >= position)
             view.momentum.finish(1200)
             verify(!view.flicking)
+        }
+
+        function test_touchpadViewportReplacementCancelsOldFlick() {
+            const view = createTemporaryObject(momentumFixture, scene)
+            const replacement = createTemporaryObject(flickableFixture, scene)
+            verify(view !== null && replacement !== null)
+            view.contentY = 300
+            feedFastGesture(view, 1000)
+            view.momentum.finish(1055)
+            tryVerify(() => view.flicking)
+
+            view.momentum.viewport = replacement
+            tryCompare(view, "flicking", false)
+            const stopped = view.contentY
+            wait(100)
+            verify(Math.abs(view.contentY - stopped) <= 1)
+            verify(!replacement.flicking)
         }
 
         function test_touchpadSuppressesDuplicateAndUnconsumedInput() {

@@ -11,7 +11,7 @@ QtObject {
     property bool horizontal: false
 
     property bool _tracking: false
-    property bool _syntheticFlick: false
+    property Flickable _syntheticFlickViewport: null
     property int _generation: 0
     property real _lastInputTime: -1
     property var _history: []
@@ -27,12 +27,11 @@ QtObject {
         _tracking = false
         _lastInputTime = -1
         _history = []
-        if (_syntheticFlick) {
-            const previousViewport = observer ? observer.parent : viewport
-            if (previousViewport)
-                previousViewport.cancelFlick()
-        }
-        _syntheticFlick = false
+        // Handler.parent may be the Flickable's contentItem, not the Flickable.
+        const previousViewport = _syntheticFlickViewport
+        _syntheticFlickViewport = null
+        if (previousViewport)
+            previousViewport.cancelFlick()
     }
 
     function observeWheel(phase, pixelX, pixelY, angleX, angleY, time) {
@@ -106,7 +105,7 @@ QtObject {
             // Flickable.flick takes content-item velocity, the opposite sign
             // of the contentX/contentY offset velocity sampled above.
             target.flick(root.horizontal ? -speed : 0, root.horizontal ? 0 : -speed)
-            root._syntheticFlick = target.flicking
+            root._syntheticFlickViewport = target.flicking ? target : null
         })
     }
 
@@ -168,8 +167,8 @@ QtObject {
                 root.recordPosition(root.viewport.contentY, Date.now())
         }
         function onFlickingChanged() {
-            if (!root.viewport.flicking)
-                root._syntheticFlick = false
+            if (root.viewport && root._syntheticFlickViewport === root.viewport && !root.viewport.flicking)
+                root._syntheticFlickViewport = null
         }
         function onVisibleChanged() {
             if (!root.viewport.visible)
