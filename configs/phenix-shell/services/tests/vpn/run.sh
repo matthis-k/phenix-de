@@ -106,5 +106,9 @@ QML
         echo "singleton $type 1.0 $type.qml"
     done
 } > "$tmp/qs/services/qmldir"
+imports=(-import "$tmp")
+if [[ -n "${QMLTEST_IMPORT:-}" ]]; then
+    imports+=(-import "$QMLTEST_IMPORT")
+fi
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software "${QMLTESTRUNNER:-qmltestrunner}" \
-    -import "$tmp" -input "$tmp/tests"
+    "${imports[@]}" -input "$tmp/tests"
