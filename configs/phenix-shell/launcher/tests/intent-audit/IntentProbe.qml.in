@@ -470,6 +470,78 @@ TestCase {
         compare(search("2+3*4").rows[0].title, "14");
     }
 
+    function test_spanning_field_evidence() {
+        const node = { id: "zen", label: "Zen Browser", display: { title: "Zen Browser" }, match: {} };
+        const index = L.IndexBuilder.buildSearchIndex(node);
+        const field = L.IndexBuilder.searchableFields(node)[0];
+        function match(text) {
+            const query = L.Tokenize.tokenize(text);
+            verify(L.IndexBuilder.collectCandidateIds(index, query).zen, text);
+            const hits = L.Evidence.matchField(field, query);
+            const score = L.Evidence.scoreEvidence(hits, node, { query, visibilityThreshold: 0.1 });
+            return { hits, score: score.value, coverage: Object.keys(L.Evidence.coveredTokenIndexes(hits, query)) };
+        }
+
+        const exact = match("zenbrowser"), spaced = match("zen browser");
+        compare(exact.score, spaced.score);
+        compare(spaced.hits.length, 1);
+        compare(spaced.coverage, ["0", "1"]);
+        compare(exact.hits[0].ranges, spaced.hits[0].ranges);
+        const prefix = match("zenbro"), fuzzy = match("zbro");
+        compare(prefix.score, match("zen bro").score);
+        verify(exact.score > prefix.score && prefix.score > fuzzy.score);
+        compare(fuzzy.hits[0].ranges.map(r => field.text.slice(r.start, r.end)), ["Z", "Bro"]);
+        compare(match("zb").hits[0].strategy, "acronym");
+        compare(match("zenbrowesr").hits[0].strategy, "fuzzy");
+        verify(match("browser zen").score < exact.score);
+        for (const repeated of ["zen en", "zen zen"])
+            compare(match(repeated).coverage.length, 1, repeated);
+
+        const aliases = L.IndexBuilder.searchableFields({ id: "compiler", display: { title: "Tools" },
+            match: { aliases: ["C++ Editor", "C# Editor"] } }).filter(f => f.field === "aliases");
+        compare(aliases.length, 2);
+        compare(L.Evidence.matchField(aliases[0], L.Tokenize.tokenize("c++editor"))[0].strategy, "exact");
+        compare(L.Evidence.matchField(aliases[1], L.Tokenize.tokenize("c++editor")).length, 0);
+        const accented = L.IndexBuilder.prepareSearchableField({ field: "label", text: "Cafe\u0301 Noir", weight: 1 });
+        const hit = L.Evidence.matchField(accented, L.Tokenize.tokenize("cafenoir"))[0];
+        compare(hit.ranges.map(r => accented.text.slice(r.start, r.end)), ["Cafe\u0301", "Noir"]);
+        const code = L.IndexBuilder.prepareSearchableField({ field: "label", text: "Visual Studio Code", weight: 1 });
+        const mixed = L.Evidence.matchField(code, L.Tokenize.tokenize("vscode"))[0];
+        compare(mixed.ranges.map(r => code.text.slice(r.start, r.end)), ["V", "S", "Code"]);
+        for (const owner of ["zenbrowser", "zen browser"]) {
+            const flow = L.TokenFlow.consumeOwnPassRest(node, L.Tokenize.tokenize(owner + " private"), {}, {});
+            compare(flow.passed.map(t => t.raw), ["private"]);
+        }
+    }
+
+    function test_spanning_desktop_titles() {
+        const previous = apps.applicationEntries;
+        apps.applicationEntries = [{ id: "zen.desktop", name: "Zen Browser",
+            actions: [{ id: "private", name: "Private Window" }] }];
+        try {
+            for (const scope of ["", "@app "]) {
+                for (const name of ["zenbrowser", "zen browser", "zenbro", "zen bro"]) {
+                    const q = scope + name;
+                    const row = search(q).rows[0];
+                    compare(row.actions[0].payload.entryId, "zen.desktop", q);
+                    compare(row.children.length, 0, q);
+                    compare(search(q + " ").rows[0].children.map(c => c.title), ["Private Window"], q);
+                    compare(search(q + " private").rows[0].actions[0].payload.desktopActionId, "private", q);
+                }
+                for (const weak of ["zbro", "zenbrowesr"]) {
+                    const row = search(scope + weak).rows[0];
+                    compare(row.actions[0].payload.entryId, "zen.desktop", weak);
+                    verify(row.metadata.explicitSelection, weak);
+                }
+            }
+            apps.applicationEntries = apps.applicationEntries.concat([{ id: "literal.desktop", name: "ZenBrowser" }]);
+            compare(search("zenbrowser").rows[0].actions[0].payload.entryId, "literal.desktop");
+            compare(search("zen browser").rows[0].actions[0].payload.entryId, "zen.desktop");
+        } finally {
+            apps.applicationEntries = previous;
+        }
+    }
+
     function test_desktop_owner_browse() {
         for (const prefix of ["", "@app "]) {
             const query = prefix + "Thunar File Manager";

@@ -227,7 +227,7 @@ ModelTreeBackendBase {
             evaluationProfile: EvalProfiles.leafProfile({ strategies: [], evidence: ["provider-discovery"] }),
             actionList: [open],
             meta: Object.assign({ showSubtitle: shape.ambiguous || shape.spellingSuggestion,
-                discovery: { request, score: shape.fallbackCompanion ? 0.12 : 0.99 } }, options)
+                discovery: { request, score: shape.fallbackCompanion ? 0.12 : (shape.suggestionScore ?? 0.99) } }, options)
         }), appInteractions(candidate, false));
     }
 

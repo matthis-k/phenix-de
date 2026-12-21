@@ -3,6 +3,7 @@ import QtQml
 import Quickshell
 import qs.services
 import "Tokenize.qml"
+import "FieldAlignment.js" as Alignment
 
 Singleton {
     readonly property var prof: Profiler.scope("launcher.evidence", { category: "launcher" })
@@ -13,11 +14,48 @@ Singleton {
         return { strategy: strategy, field: field.field, fieldText: field.text, nodeId: field.nodeId, originNodeId: meta.originNodeId || field.nodeId, originKind: meta.originKind || field.originKind || "self", depth: meta.depth === undefined ? field.depth || 0 : meta.depth, tokenIndex: meta.tokenIndex, tokenIndexes: meta.tokenIndex === undefined ? meta.tokenIndexes || [] : [meta.tokenIndex], coverageCount: meta.tokenIndex === undefined ? (meta.tokenIndexes || []).length : 1, exactness: meta.exactness || strategy, actionId: meta.actionId || null, actionRole: meta.actionRole || null, isExecutable: !!meta.isExecutable, kind: kind, score: s, weight: weight, effective: s * weight, ranges: ranges || [], reason: reason || "" };
     }
 
+    // A whole alignment owns all its query tokens but contributes only one
+    // score. Keep the existing per-word strategies for partial field matches.
+    function alignField(field, query, ids) {
+        const view = field.alignment;
+        if (!view) return null;
+        const key = Alignment.queryKey(query);
+        if (key.length < 3 || (query.tokens.length === 1 && view.words.length === 1
+                && key === query.tokens[0].normalized && view.joined === field.normText)) return null;
+        const meta = query.tokens.length === 1 ? { tokenIndex: 0 }
+            : { tokenIndexes: query.tokens.map((_, i) => i) };
+        const position = view.joined.indexOf(key);
+        if (position >= 0) {
+            const full = key === view.joined;
+            const strategy = full ? "exact" : position === 0 ? "prefix" : "substring";
+            if (!ids.includes(strategy)) return null;
+            // Keep the existing exact-word and acronym precedence.
+            if (!full && query.tokens.length === 1 && key.length <= view.words[0].end && !position)
+                return null;
+            if (position && query.tokens.length === 1 && field.normText.includes(key)) return null;
+            const score = full ? 0.96 : position ? 0.66 : 0.75 + 0.18 * key.length / view.joined.length;
+            return evidence(strategy, field, full ? "exact-field" : strategy, score,
+                field.weight * (position ? 0.75 : 1),
+                Alignment.ranges(view, position, position + key.length, strategy),
+                "query matches consecutive characters across word boundaries", meta);
+        }
+        if (!ids.includes("fuzzy")) return null;
+        if (Alignment.oneEdit(key, view.joined))
+            return evidence("fuzzy", field, "fuzzy-spelling", 0.60, field.weight * 0.55,
+                Alignment.ranges(view, 0, view.joined.length, "fuzzy"), "one spelling edit", meta);
+        const match = Alignment.prefixes(view, key);
+        if (!match || (query.tokens.length === 1 && match.ranges.length === key.length)) return null;
+        return evidence("fuzzy", field, "fuzzy-boundaries", match.score, field.weight * 0.55,
+            match.ranges, "ordered word prefixes", meta);
+    }
+
     function _matchField(field, query, strategyIds) {
         tracer.trace("matchField", function() { return { field: field.field, tokenCount: query.tokens.length, fieldTextLen: (field.text || "").length }; });
         if (query.isEmpty) return [];
         var out = [];
-        var ids = strategyIds || ["exact", "prefix", "compact", "substring", "acronym", "fuzzy"];
+        var ids = strategyIds || ["exact", "prefix", "substring", "acronym", "fuzzy"];
+        const aligned = alignField(field, query, ids);
+        if (aligned) return [aligned];
         var fieldPrimary = field.primary;
         for (var ti = 0; ti < query.tokens.length; ti += 1) {
             var token = query.tokens[ti];
@@ -53,20 +91,6 @@ Singleton {
                     start = idx + Math.max(1, tokenLen);
                 }
             }
-            if (ids.indexOf("compact") >= 0 && tokenLen >= 3) {
-                var compactToken = Tokenize.compactWithMap(token.raw).compact || tokenNorm;
-                var cidx = field.compact.compact.indexOf(compactToken);
-                if (cidx >= 0) {
-                    if (cidx > 0) continue;
-                    var cstart = field.compact.map[cidx];
-                    var cend = field.compact.map[cidx + compactToken.length - 1] + 1;
-                    var full = field.compact.compact === compactToken;
-                    var compactCoverage = compactToken.length / Math.max(1, field.compact.compact.length);
-                    var compactScore = full ? 0.93 : 0.75 + compactCoverage * 0.18;
-                    var compactWeight = field.weight * (full ? 0.95 : 1.0);
-                    out.push(evidence("compact", field, full ? "compact-exact" : "compact-prefix", compactScore, compactWeight, [{ start: cstart, end: cend, kind: "compact" }], "token matches compacted field", { tokenIndex: ti, exactness: full ? "exact" : "prefix" }));
-                }
-            }
             if (ids.indexOf("acronym") >= 0 && tokenLen >= 2) {
                 var acronym = field._acronymStr || (function(f) {
                     var al = f.acronymLetters;
@@ -96,7 +120,30 @@ Singleton {
                 }
             }
         }
-        return out;
+        return query.tokens.length > 1 && field.alignment ? distinctHits(out) : out;
+    }
+
+    // Prefer stronger evidence, then the earliest free occurrence. A repeated
+    // token must find a second occurrence to receive coverage.
+    function distinctHits(hits) {
+        const chosen = [];
+        hits.sort((a, b) => evidenceKindPriority(b.kind) - evidenceKindPriority(a.kind)
+            || b.effective - a.effective || a.tokenIndex - b.tokenIndex);
+        for (const hit of hits) {
+            if (chosen.some(old => old.tokenIndex === hit.tokenIndex
+                    || old.ranges.some(a => hit.ranges.some(b => a.start < b.end && b.start < a.end))))
+                continue;
+            chosen.push(hit);
+        }
+        chosen.sort((a, b) => a.tokenIndex - b.tokenIndex);
+        const reordered = chosen.some((hit, i) => i && hit.ranges[0].start < chosen[i - 1].ranges[0].start);
+        if (reordered) {
+            for (const hit of chosen) {
+                hit.score *= 0.5;
+                hit.effective = hit.score * hit.weight;
+            }
+        }
+        return chosen;
     }
 
     readonly property var matchField: prof.fn("matchField", _matchField)
@@ -168,7 +215,6 @@ Singleton {
         if (k.indexOf("exact") >= 0) return 100;
         if (k.indexOf("prefix") >= 0) return 86;
         if (k.indexOf("acronym") >= 0) return 80;
-        if (k.indexOf("compact") >= 0) return 76;
         if (k.indexOf("semantic") >= 0) return 68;
         if (k.indexOf("substring") >= 0) return 52;
         if (k.indexOf("fuzzy") >= 0) return 44;
@@ -179,6 +225,7 @@ Singleton {
     property var _infHaystackCache: ({})
 
     function inferCoveredTokenIndexes(e, query) {
+        if (e.tokenIndexes && e.tokenIndexes.length) return e.tokenIndexes;
         var cached = e.__coveredIdx;
         if (cached) return cached;
         var covered = [];
@@ -218,16 +265,24 @@ Singleton {
     function bestPerToken(evidenceItems) {
         var best = {};
         var out = [];
-        for (var i = 0; i < evidenceItems.length; i += 1) {
-            var e = evidenceItems[i];
-            var ti = e.tokenIndex;
-            if (ti === undefined) { out.push(e); continue; }
-            if (!best[ti] || isBetterEvidence(e, best[ti]))
-                best[ti] = e;
+        let span = null;
+        for (const e of evidenceItems) {
+            if (e.tokenIndexes?.length > 1) {
+                if (!span || isBetterEvidence(e, span)) span = e;
+            } else if (e.tokenIndex === undefined) {
+                out.push(e);
+            } else if (!best[e.tokenIndex] || isBetterEvidence(e, best[e.tokenIndex])) {
+                best[e.tokenIndex] = e;
+            }
         }
-        var keys = Object.keys(best).map(Number).sort(function(a, b) { return a - b; });
-        for (var ki = 0; ki < keys.length; ki += 1)
-            out.push(best[keys[ki]]);
+        // A whole-field match is indivisible. Replace it with individual hits
+        // only if all tokens have independent, stronger evidence.
+        if (span && !span.tokenIndexes.every(i => best[i] && isBetterEvidence(best[i], span))) {
+            out.push(span);
+            for (const i of span.tokenIndexes) delete best[i];
+        }
+        for (const key of Object.keys(best).map(Number).sort((a, b) => a - b))
+            out.push(best[key]);
         return out;
     }
 
@@ -242,12 +297,15 @@ Singleton {
             if (!tokenIndexes.length) { out.push(e); continue; }
             for (var ti = 0; ti < tokenIndexes.length; ti += 1) {
                 var key = tokenIndexes[ti] + ":" + group;
-                var withToken = Object.assign({}, e, { tokenIndex: tokenIndexes[ti] });
+                var withToken = e.tokenIndexes && e.tokenIndexes.length > 1
+                    ? e : Object.assign({}, e, { tokenIndex: tokenIndexes[ti] });
                 if (!buckets[key] || isBetterEvidence(withToken, buckets[key]))
                     buckets[key] = withToken;
             }
         }
-        for (var key in buckets) out.push(buckets[key]);
+        for (var key in buckets) {
+            if (!out.includes(buckets[key])) out.push(buckets[key]);
+        }
         return out;
     }
 
