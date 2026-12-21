@@ -54,6 +54,15 @@ Singleton {
         if (query.isEmpty) return [];
         var out = [];
         var ids = strategyIds || ["exact", "prefix", "substring", "acronym", "fuzzy"];
+        if (field.alignment && ids.includes("exact") && !/[:/\\|,;]/.test(query.raw || "")) {
+            const groups = Alignment.runs(query.tokens.map(token => token.normalized));
+            const match = Alignment.repetition(field.alignment, groups);
+            if (match) {
+                const hit = evidence("exact", field, "repeated-word", 0.96 * match.ratio, field.weight,
+                    match.highlights, "distinct word occurrences", { tokenIndexes: match.tokenIndexes });
+                return [hit];
+            }
+        }
         const aligned = alignField(field, query, ids);
         if (aligned && (aligned.kind === "exact-field" || aligned.kind === "prefix" || aligned.kind === "fuzzy-boundaries")) return [aligned];
         var fieldPrimary = field.primary;
@@ -345,7 +354,9 @@ Singleton {
         var combined = 0;
         for (var i = 0; i < sorted.length; i += 1)
             combined = 1 - (1 - combined) * (1 - Tokenize.clamp(sorted[i].effective, 0, 1.2));
-        if (ctx.query.tokens.length > 1) {
+        // The occurrence ratio has already charged for excess query copies.
+        // Keep real coverage for highlighting and child token routing.
+        if (ctx.query.tokens.length > 1 && !sorted.some(e => e.kind === "repeated-word")) {
             var covered = coveredTokenIndexes(sorted, ctx.query);
             var coveredCount = Object.keys(covered).length;
             var ratio = coveredCount / ctx.query.tokens.length;

@@ -11,6 +11,49 @@ function queryKey(query) {
     return key(query.tokens.map(token => token.normalized).join(" "));
 }
 
+// Consecutive copies of a word share one run. Preserve original indexes
+// so surplus copies never claim an already highlighted occurrence.
+function runs(terms) {
+    const groups = [];
+    for (let i = 0; i < terms.length; ++i) {
+        const last = groups[groups.length - 1];
+        if (last && last.term === terms[i]) last.count++;
+        else groups.push({ term: terms[i], start: i, count: 1 });
+    }
+    return groups;
+}
+
+// Compare the same sequence of terms in either direction. Count each
+// distinct occurrence once. Extra context outside the matched span (e.g.
+// "Browser" after repeated "Zen") is irrelevant to repetition quality.
+function repetition(view, queryRuns) {
+    if (!view || !queryRuns.length || !view.groups) return null;
+    const groups = view.groups;
+    if (!view.repeated && !queryRuns.some(group => group.count > 1)) return null;
+    let best = null;
+    for (let start = 0; start + queryRuns.length <= groups.length; ++start) {
+        let matched = 0, total = 0, repeated = false;
+        const tokenIndexes = [], highlights = [];
+        for (let j = 0; j < queryRuns.length; ++j) {
+            const query = queryRuns[j], field = groups[start + j];
+            if (query.term !== field.term) break;
+            const shared = Math.min(query.count, field.count);
+            const copies = Math.max(query.count, field.count);
+            if (copies > 1) repeated = true;
+            matched += query.term.length * shared;
+            total += query.term.length * copies;
+            for (let k = 0; k < shared; ++k) {
+                tokenIndexes.push(query.start + k);
+                const word = view.words[field.start + k];
+                highlights.push({ start: view.offsets[word.start], end: view.ends[word.end - 1], kind: "exact" });
+            }
+            if (j === queryRuns.length - 1 && repeated && (!best || matched / total > best.ratio))
+                best = { ratio: matched / total, tokenIndexes, highlights, start };
+        }
+    }
+    return best;
+}
+
 function prepare(text) {
     const words = [], offsets = [], ends = [];
     let joined = "";
@@ -32,7 +75,8 @@ function prepare(text) {
         if (joined.length > start) words.push({ start, end: joined.length });
     }
     if (!words.length || /^[-_]|[-_]$/.test(text.trim())) return null;
-    return { joined, words, offsets, ends };
+    const groups = runs(words.map(word => joined.slice(word.start, word.end)));
+    return { joined, words, offsets, ends, groups, repeated: groups.length < words.length };
 }
 
 function ranges(view, start, end, kind) {

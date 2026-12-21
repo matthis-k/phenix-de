@@ -83,6 +83,30 @@ function suggestions(entries, terms) {
     return { mode: "suggestion", entries: hits };
 }
 
+// Keep literal owners and qualified actions ahead of repeated-word
+// suggestions. Unequal counts cannot authorize a launch on their own.
+function repeatedOwners(entries, terms, full, browsing) {
+    if (/[:/\\|,;]/.test(terms)) return null;
+    const groups = Alignment.runs(terms.split(" "));
+    const repeated = groups.some(group => group.count > 1);
+    const candidates = full.strength === 2 ? full.matches : entries;
+    if (!repeated && !full.strength) return null;
+    const hits = [];
+    let adjusted = false;
+    for (const entry of candidates) {
+        const match = Alignment.repetition(entry.titleView, groups);
+        if (!match || match.start !== 0) {
+            if (full.strength === 2) hits.push(entry);
+            continue;
+        }
+        adjusted = true;
+        hits.push(Object.assign({}, entry, { suggestionScore: 0.99 * match.ratio }));
+    }
+    if (!adjusted) return null;
+    const uncertain = hits.some(hit => hit.suggestionScore < 0.99);
+    return { mode: uncertain ? "suggestion" : "apps", entries: hits, browse: browsing };
+}
+
 function resolve(entries, raw, browsing) {
     const terms = normalize(raw);
     if (!terms) return null;
@@ -122,6 +146,8 @@ function resolve(entries, raw, browsing) {
     if (best && (!known || best.strength > known.strength
             || (best.strength === known.strength && best.split >= known.split)))
         return best;
+    const repeated = repeatedOwners(entries, terms, full, browsing);
+    if (repeated) return repeated;
     if (full.strength === 2)
         return { mode: "apps", entries: full.matches, browse: browsing };
     if (known)
