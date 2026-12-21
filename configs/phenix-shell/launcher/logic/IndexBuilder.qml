@@ -123,8 +123,16 @@ Singleton {
                 addTermToTermsByLength(key);
                 for (let n = 2; n <= key.length; ++n)
                     addIndexEntry(idx.prefix, key.slice(0, n), nd);
-                if (view.words.length > 1)
-                    addIndexEntry(idx.byInitial, key[0], nd);
+                // A span can begin within a label. Its first two letters
+                // can come from the same word or from two word initials.
+                const boundaries = view.words;
+                const limit = Math.min(12, boundaries.length);
+                for (let b = 0; b + 1 < limit; ++b) {
+                    const start = boundaries[b].start;
+                    addIndexEntry(idx.byInitial, key.slice(start, start + 2), nd);
+                    for (let j = b + 1; j < limit; ++j)
+                        addIndexEntry(idx.byInitial, key[start] + key[boundaries[j].start], nd);
+                }
             }
             var acronym = (field.acronymLetters || []).map(function(x) { return x.char; }).join("");
             if (acronym.length >= 2) {
@@ -170,15 +178,17 @@ Singleton {
             collectIndexHitsCapped(index.acronymPrefix, token, marked, capState);
             collectFuzzyHitsCapped(index, token, marked, capState);
         }
-        // A gapped prefix like "zbro" has no literal prefix posting. Only
-        // inspect multi-word labels with the same initial, after strong hits.
-        if (joined.length >= 3 && joined.length <= 64) {
-            const bucket = index.byInitial[joined[0]] || [];
+        const visited = new Set();
+        for (const window of Alignment.windows(query)) {
+            const bucket = index.byInitial[window.term.slice(0, 2)] || [];
+            if (window.first !== window.last) collectIndexHitsCapped(index.prefix, window.term, marked, capState);
             for (const node of bucket) {
                 if (capState.hits >= capState.cap) break;
-                if (marked[node.id]) continue;
-                if (searchableFields(node).some(f => Alignment.prefixes(f.alignment, joined))) {
-                    markNodeFamily(marked, node, joined, query);
+                if (marked[node.id] || visited.has(node.id)) continue;
+                visited.add(node.id);
+                if (searchableFields(node).some(f => f.alignment
+                        && Alignment.localHits(f.alignment, query, ["exact", "prefix", "fuzzy"]).length)) {
+                    markNodeFamily(marked, node, window.term, query);
                     capState.hits += 1;
                 }
             }

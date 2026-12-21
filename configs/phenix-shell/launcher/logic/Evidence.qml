@@ -55,7 +55,7 @@ Singleton {
         var out = [];
         var ids = strategyIds || ["exact", "prefix", "substring", "acronym", "fuzzy"];
         const aligned = alignField(field, query, ids);
-        if (aligned) return [aligned];
+        if (aligned && (aligned.kind === "exact-field" || aligned.kind === "prefix" || aligned.kind === "fuzzy-boundaries")) return [aligned];
         var fieldPrimary = field.primary;
         for (var ti = 0; ti < query.tokens.length; ti += 1) {
             var token = query.tokens[ti];
@@ -108,7 +108,7 @@ Singleton {
                     out.push(evidence("acronym", field, acronym === tokenNorm ? "acronym-exact" : "acronym-prefix", acronym === tokenNorm ? 0.91 : 0.82, field.weight * 0.92, ranges, "token matches acronym", { tokenIndex: ti, exactness: acronym === tokenNorm ? "exact" : "prefix" }));
                 }
             }
-            if (ids.indexOf("fuzzy") >= 0 && tokenLen >= 3) {
+            if (ids.indexOf("fuzzy") >= 0 && tokenLen >= 3 && !/[+#]/.test(tokenNorm)) {
                 for (var fwi = 0; fwi < field.words.length; fwi += 1) {
                     var fword = field.words[fwi];
                     var maxDistance = Tokenize.fuzzyDistanceLimit(tokenNorm, fword.norm);
@@ -120,7 +120,24 @@ Singleton {
                 }
             }
         }
-        return query.tokens.length > 1 && field.alignment ? distinctHits(out) : out;
+        if (!field.alignment) return out;
+        const fallback = query.tokens.length > 1 ? distinctHits(out.map(e => Object.assign({}, e))) : out.slice();
+        const local = Alignment.localHits(field.alignment, query, ids);
+        if (!local.length) return aligned ? [aligned] : fallback;
+        if (aligned) out.push(aligned);
+        for (const match of local) {
+            const indexes = [];
+            for (let i = match.window.first; i <= match.window.last; ++i) indexes.push(i);
+            const meta = indexes.length === 1 ? { tokenIndex: indexes[0] } : { tokenIndexes: indexes };
+            out.push(evidence(match.kind, field, match.kind + "-span", match.score, field.weight,
+                match.hits, "span alignment", meta));
+        }
+        // Bound the quadratic chain selection and preserve reordered matches
+        // when they explain more of the query than the ordered chain.
+        if (out.length > 160) return fallback;
+        const selected = Alignment.select(query, out);
+        const covered = selected.reduce((sum, e) => sum + e.tokenIndexes.length, 0);
+        return query.tokens.length > 1 && fallback.length > covered ? fallback : selected;
     }
 
     // Prefer stronger evidence, then the earliest free occurrence. A repeated
@@ -265,25 +282,36 @@ Singleton {
     function bestPerToken(evidenceItems) {
         var best = {};
         var out = [];
-        let span = null;
+        const spans = [];
         for (const e of evidenceItems) {
-            if (e.tokenIndexes?.length > 1) {
-                if (!span || isBetterEvidence(e, span)) span = e;
-            } else if (e.tokenIndex === undefined) {
-                out.push(e);
-            } else if (!best[e.tokenIndex] || isBetterEvidence(e, best[e.tokenIndex])) {
-                best[e.tokenIndex] = e;
+            if (e.tokenIndexes?.length > 1) spans.push(e);
+            else if (e.tokenIndex === undefined) out.push(e);
+            else if (!best[e.tokenIndex] || isBetterEvidence(e, best[e.tokenIndex])) best[e.tokenIndex] = e;
+        }
+        if (!spans.length) return out.concat(Object.values(best));
+
+        // Select disjoint query intervals across fields. Prefer a single
+        // alignment over several equally strong pieces.
+        const ends = [];
+        for (const e of spans.concat(Object.values(best))) {
+            const ids = e.tokenIndexes || [e.tokenIndex], last = ids[ids.length - 1];
+            if (!ends[last]) ends[last] = [];
+            ends[last].push(e);
+        }
+        const states = [{ value: 0, count: 0 }];
+        for (let j = 0; j < ends.length; ++j) {
+            let win = states[j];
+            for (const e of ends[j] || []) {
+                const ids = e.tokenIndexes || [e.tokenIndex], parent = states[ids[0]];
+                const value = parent.value + ids.length * (1 + e.effective);
+                if (value > win.value + 0.00001 || (Math.abs(value - win.value) < 0.00001 && parent.count + 1 < win.count))
+                    win = { value, count: parent.count + 1, e, parent };
             }
+            states.push(win);
         }
-        // A whole-field match is indivisible. Replace it with individual hits
-        // only if all tokens have independent, stronger evidence.
-        if (span && !span.tokenIndexes.every(i => best[i] && isBetterEvidence(best[i], span))) {
-            out.push(span);
-            for (const i of span.tokenIndexes) delete best[i];
-        }
-        for (const key of Object.keys(best).map(Number).sort((a, b) => a - b))
-            out.push(best[key]);
-        return out;
+        const kept = [];
+        for (let state = states[ends.length]; state.e; state = state.parent) kept.unshift(state.e);
+        return out.concat(kept);
     }
 
     function overlayEvidence(items, query) {

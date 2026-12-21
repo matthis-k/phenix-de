@@ -470,6 +470,64 @@ TestCase {
         compare(search("2+3*4").rows[0].title, "14");
     }
 
+    function test_partial_span_alignment() {
+        // Candidate, query, claimed token indexes and original highlights.
+        const cases = [
+            ["Firefox Thunderbird", "fire fox extra thunder bird", [0, 1, 3, 4], ["Firefox", "Thunderbird"]],
+            ["Wi-Fi Real-Time Clock", "wi fi extra real time clock", [0, 1, 3, 4, 5], ["Wi", "Fi", "Real", "Time", "Clock"]],
+            ["Zen Browser", "zenbro bro", [0], ["Zen", "Bro"]],
+            ["Wi-Fi", "networking wifi", [1], ["Wi", "Fi"]],
+            ["Wi-Fi", "wifi networking", [0], ["Wi", "Fi"]],
+            ["Zen Browser", "open zenbrowser private", [1], ["Zen", "Browser"]],
+            ["Firefox", "try fire fox now", [1, 2], ["Firefox"]],
+            ["Visual Studio Code", "open visualstudio code here", [1, 2], ["Visual", "Studio", "Code"]],
+            ["Launch Zen Browser Beta", "start zenbrowser now", [1], ["Zen", "Browser"]],
+            ["Launch Zen Browser Beta", "start zen bro wser now", [1, 2, 3], ["Zen", "Browser"]],
+            ["Launch Firefox Beta", "try fire fox now", [1, 2], ["Firefox"]],
+            ["Launch Visual Studio Code Beta", "try visualstudio code now", [1, 2], ["Visual", "Studio", "Code"]],
+            ["Visual Studio Code", "vscode", [0], ["V", "S", "Code"]],
+            ["Launch Visual Studio Code Beta", "try vscode now", [1], ["V", "S", "Code"]],
+            ["Zen Browser", "try zbro now", [1], ["Z", "Bro"]],
+            ["Zen Browser", "try zenbrowesr now", [1], ["Zen", "Browser"]],
+            ["Zen Browser", "zen zen", [0], ["Zen"]],
+            ["Zen Browser", "zen en", [0], ["Zen"]],
+            ["Wi-Fi New Window", "wifi extra newwindow", [0, 2], ["Wi", "Fi", "New", "Window"]],
+            ["FireFox Wi-Fi", "fire fox extra wi fi", [0, 1, 3, 4], ["FireFox", "Wi", "Fi"]],
+            ["Zen Zen Browser", "zen zenbrowser", [0, 1], ["Zen", "Zen", "Browser"]],
+            ["Zen Browser", "zenbrowser zenbrowser", [0], ["Zen", "Browser"]],
+            ["C++ Editor", "c#editor", [], []],
+            ["Cafe\u0301 Noir", "try cafenoir", [1], ["Cafe\u0301", "Noir"]],
+            ["Zen Browser", "networking zenbro", [1], ["Zen", "Bro"]],
+            ["Zen Browser", "zen zen zen", [0], ["Zen"]],
+            ["Zen Zen Zen Browser", "zen zen zen", [0, 1, 2], ["Zen", "Zen", "Zen"]]
+        ];
+        for (const [label, raw, expected, highlights] of cases) {
+            const node = { id: "target", label, display: { title: label }, match: {} };
+            const index = L.IndexBuilder.buildSearchIndex(node);
+            const query = L.Tokenize.tokenize(raw);
+            const description = raw + " against " + label;
+            if (expected.length) verify(L.IndexBuilder.collectCandidateIds(index, query).target, description);
+            const field = L.IndexBuilder.searchableFields(node)[0];
+            const hits = L.Evidence.bestPerToken(L.Evidence.matchField(field, query));
+            compare(Object.keys(L.Evidence.coveredTokenIndexes(hits, query)).map(Number), expected, description);
+            const ranges = [];
+            for (const hit of hits)
+                for (const range of hit.ranges) ranges.push(label.slice(range.start, range.end));
+            compare(ranges, highlights, description);
+        }
+
+        const field = L.IndexBuilder.prepareSearchableField({ field: "label", text: "Zen Browser", weight: 1 });
+        const path = L.Evidence.matchField(field, L.Tokenize.tokenize("zen/browser"));
+        verify(!path.some(hit => hit.tokenIndexes.length > 1), "path separator stays significant");
+    }
+
+    function test_networking_wifi_keeps_dashboard_shortcut() {
+        const rows = search("networking wifi").rows;
+        compare(rows.map(row => row.nodeId), ["desktop-actions:network:wifi", "desktop-actions:dashboard:wifi"]);
+        compare(rows[0].actions[0].payload.op, "toggleWifi");
+        compare(rows[1].actions[0].payload.tab, "wifi");
+    }
+
     function test_spanning_field_evidence() {
         const node = { id: "zen", label: "Zen Browser", display: { title: "Zen Browser" }, match: {} };
         const index = L.IndexBuilder.buildSearchIndex(node);
